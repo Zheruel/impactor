@@ -1,0 +1,24 @@
+// IMPACTOR user interface. createUI(rootEl) -> ui. See docs/CONTRACT.md.
+import './ui.css';
+import { createHud } from './hud.js';
+import { createMenus, DEFAULTS } from './menus.js';
+
+export { text } from './font.js';
+export { logo } from './logo.js';
+export { DEFAULTS as DEFAULT_SETTINGS };
+
+export function createUI(rootEl) {
+  rootEl.classList.add('imp');
+  const ui = { onSound: null }, hud = createHud(), scr = document.createElement('div'); scr.className = 'screens'; rootEl.append(hud.el, scr);
+  const m = createMenus(scr, { sound: (n) => ui.onSound?.(n) });
+  let shown = false;
+  return Object.assign(ui, {
+    loading: m.loading, title: (o) => { hud.reset(); m.title(o); }, hideTitle: m.hideTitle, pause: m.pause, hidePause: m.hidePause,
+    death: (o) => { hud.reset(); m.death(o); }, victory: (v, o) => { hud.reset(); m.victory(v, o); }, hideEnd: m.hideEnd, page: m.page,
+    getSettings: () => m.settings,
+    hud: (s) => { if (shown) hud.set(s); },
+    showHud: (on) => { on = !!on; if (on === shown) return; shown = on; hud.el.style.display = on ? '' : 'none'; },
+    resetHud: () => hud.reset(),
+    hitmarker: (k) => hud.hitmarker(k), damageFrom: (a, n) => hud.damageFrom(a, n), parry: (p) => hud.parry(p), boss: (n, p, f) => hud.boss(n, p, f), banner: (t, s, d) => hud.banner(t, s, d), prompt: (t) => hud.prompt(t), pickup: (t) => hud.pickup(t),
+  });
+}
