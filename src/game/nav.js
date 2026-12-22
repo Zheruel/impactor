@@ -21,7 +21,7 @@ export class Nav {
   }
   /** Flood fill from the start, ignoring gates: cells that belong to the real level. */
   connect(x, z) { this.update(x, z, [], 2000); this.main = new Uint8Array(this.y.length); for (let i = 0; i < this.main.length; i++) this.main[i] = this.cost[0][i] !== 65535 ? 1 : 0; }
-  inLava(x, y, z) { for (const l of this.lava) { if (l.box) { const b = l.box; if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && y < b.max.y + 0.15) return true; } else { const d = Math.hypot(x - l.center.x, z - l.center.z); if (d > l.r0 && d < l.r1 && y < l.y + 0.15) return true; } } return false; }
+  inLava(x, y, z) { for (const l of this.lava) { if (l.box) { const b = l.box; if (x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z && y < b.max.y + 0.15) return l.kind || 'fire'; } else { const d = Math.hypot(x - l.center.x, z - l.center.z); if (d > l.r0 && d < l.r1 && y < l.y + 0.15) return l.kind || 'fire'; } } return false; }
   idx(x, z) { const i = Math.floor(x) - this.x0, j = Math.floor(z) - this.z0; return i < 0 || j < 0 || i >= this.w || j >= this.h ? -1 : i + this.w * j; }
   walkable(x, z, big = false) { const o = this.idx(x, z); return o >= 0 && this.wall[o] > (big ? 1 : 0); }
   height(x, z) { const o = this.idx(x, z); return o < 0 ? NaN : this.y[o]; }

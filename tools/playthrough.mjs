@@ -1,7 +1,7 @@
-// Bot playthroughs in parallel pages (~55 s). node tools/playthrough.mjs. Reports progress, deaths, stuck time, black frames, errors.
+// Bot playthroughs in parallel pages (~55 s). node tools/playthrough.mjs [zone,zone,...] [query, e.g. "god=1&speed=5"]. Four at a time at most. Reports progress, deaths, stuck time, black frames, errors.
 import { base } from './serve.mjs';
 import { chromium } from 'playwright-core';
-const RUNS = [['crater', 'god=1&speed=5'], ['courtyard', 'god=1&speed=5'], ['pit', 'speed=4'], ['summit', 'speed=3']];
+const Z = (process.argv[2] || 'landfall,trenches,ward,rampart').split(',').slice(0, 4), RUNS = Z.map((z) => [z, process.argv[3] || 'god=1&speed=5']);
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 await Promise.all(RUNS.map(async ([zone, q]) => {
   const p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = new Set(); p.on('pageerror', (e) => errs.add(String(e).slice(0, 200))); p.on('console', (m) => m.type() === 'error' && errs.add(m.text().slice(0, 200)));
