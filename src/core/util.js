@@ -39,14 +39,17 @@ export const rand = (a = 0, b = 1) => a + (b - a) * Math.random();
 export const pick = (arr) => arr[(Math.random() * arr.length) | 0];
 
 const h3 = (x, y, z) => { let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 2147483647 ^ 0x5bd1e995); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+const ZK = 2147483647 ^ 0x5bd1e995, hf = (n) => { n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 /** Value noise in -1..1 */
 export function noise3(x, y = 0, z = 0) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   let u = x - xi, v = y - yi, w = z - zi;
   u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w);
-  const a = lerp(lerp(h3(xi, yi, zi), h3(xi + 1, yi, zi), u), lerp(h3(xi, yi + 1, zi), h3(xi + 1, yi + 1, zi), u), v);
-  const b = lerp(lerp(h3(xi, yi, zi + 1), h3(xi + 1, yi, zi + 1), u), lerp(h3(xi, yi + 1, zi + 1), h3(xi + 1, yi + 1, zi + 1), u), v);
-  return lerp(a, b, w) * 2 - 1;
+  // h3 at the eight corners with the products shared: same numbers, a good deal faster (this runs millions of times while loading)
+  const X = Math.imul(xi, 374761393), X1 = Math.imul(xi + 1, 374761393), Y = Math.imul(yi, 668265263), Y1 = Math.imul(yi + 1, 668265263), Z = Math.imul(zi, ZK), Z1 = Math.imul(zi + 1, ZK);
+  const a0 = X ^ Y, a1 = X1 ^ Y, a2 = X ^ Y1, a3 = X1 ^ Y1; let p = hf(a0 ^ Z), q = hf(a2 ^ Z); p += (hf(a1 ^ Z) - p) * u; q += (hf(a3 ^ Z) - q) * u; const a = p + (q - p) * v;
+  p = hf(a0 ^ Z1); q = hf(a2 ^ Z1); p += (hf(a1 ^ Z1) - p) * u; q += (hf(a3 ^ Z1) - q) * u; const b = p + (q - p) * v;
+  return (a + (b - a) * w) * 2 - 1;
 }
 export function fbm3(x, y, z, oct = 4, lac = 2.03, gain = 0.5) {
   let a = 1, s = 0, n = 0;

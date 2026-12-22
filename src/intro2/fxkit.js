@@ -1,5 +1,6 @@
 // Film effects that are pure functions of time: air bursts, fires, cloud masses, tracers, speed lines, lightning, blood on the lens.
 import * as THREE from 'three';
+import { TexLoader } from '../core/textures.js';
 import { rng, TAU } from '../core/util.js';
 export const NOISE = /* glsl */`
 float h13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -12,7 +13,7 @@ export const ADD = { ...KEEP, blendDst: THREE.OneFactor };
 const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
 const inst = (g, n, a) => g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), 4));
 
-let TEX = null; const loader = new THREE.TextureLoader();
+let TEX = null; const loader = new TexLoader();
 export async function filmTextures() { if (TEX) return TEX; const out = {}; await Promise.all(['storm', 'front', 'puffs', 'bursts', 'orrun', 'canopy', 'wound', 'leaves', 'rock', 'moss', 'trunk'].map(async (n) => { const pbr = { rock: 'cliff_a', moss: 'moss_a', trunk: 'trunk_a' }[n], t = await loader.loadAsync(`${import.meta.env?.BASE_URL ?? './'}tex/${pbr ? `pbr/${pbr}` : `intro2/${n}`}.webp`); t.colorSpace = n === 'storm' || n === 'puffs' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = pbr ? THREE.RepeatWrapping : n === 'puffs' || n === 'bursts' || n === 'leaves' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping; t.anisotropy = 8; out[n] = t; })); return (TEX = out); }
 
 /**

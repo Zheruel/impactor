@@ -84,7 +84,7 @@ export function createHud() {
   const surge = (k) => { hpFx.className = 'hpfx fx-' + k; play(hpFx, [{ opacity: 1, transform: 'translateX(-30%)' }, { opacity: 1, offset: 0.4 }, { opacity: 0, transform: 'translateX(110%)' }], 480); };
 
   const HM = { hit: [110, 0.8, 1.04], armor: [140, 0.8, 1.06], crit: [200, 0.62, 1.12], kill: [300, 0.5, 1.2] };
-  let bossNow = null, bossPh = 0, bossBar = null, bannerT = 0, promptNow = null, subT = 0, kills = 0, killAt = 0;
+  let bossNow = null, bossPh = 0, bossBar = null, bannerT = 0, bannerNow = null, promptNow = null, subT = 0, kills = 0, killAt = 0;
   const chain = () => {
       const n = Math.min(9, kills), off = (9 - n) >> 1; for (let i = 0; i < 9; i++) pips[i].classList.toggle('on', i >= off && i < off + n); play(tally, [{ opacity: 1, transform: 'scale(1.18)' }, { opacity: 1, transform: 'scale(1)', offset: 0.12 }, { opacity: 1, transform: 'scale(1)', offset: 0.75 }, { opacity: 0, transform: 'scale(.96)' }], MULTI_MS);
   };
@@ -109,18 +109,18 @@ export function createHud() {
       if (perfect) { play(ringB, [{ opacity: 0, transform: 'scale(.5) rotate(26deg)' }, { opacity: 1, transform: 'scale(1.3) rotate(-4deg)', offset: 0.4 }, { opacity: 0, transform: 'scale(2.1) rotate(-14deg)' }], 500); play(ptxt, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'scale(1)', offset: 0.14 }, { opacity: 1, transform: 'scale(1)', offset: 0.7 }, { opacity: 0, transform: 'scale(1)' }], 700); }
     },
     boss(name, pct = 1, phase = 1, phases = 3) {
-      if (!name) { if (bossNow) { bossNow = null; boss.classList.remove('on'); } return; }
+      if (name && name === bannerNow) return; /* its name is on the screen already */ if (!name) { if (bossNow) { bossNow = null; boss.classList.remove('on'); } return; }
       if (name !== bossNow) { bossNow = name; bossPh = 0; bossBar = bars[phases > 1 ? 'big' : 'giant']; for (const k in bars) bars[k].e.classList.toggle('use', bars[k] === bossBar); bossName.replaceChildren(carved(name, { size: phases > 1 ? 19 : 15, track: 14 })); bossBar.n.replaceChildren(...Array.from({ length: Math.max(0, phases - 1) }, (_, i) => { const n = h('notch'); n.style.left = `${(phases - 1 - i) / phases * 100}%`; return n; })); bossBar.g.set(pct); boss.classList.add('on'); kick(bossBar.e, [{ clipPath: 'inset(-60px 50% -60px 50%)' }, { clipPath: 'inset(-60px -120px -60px -120px)' }], { duration: 620, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
       bossBar.g.set(pct); if (phase !== bossPh) { if (bossPh && phase > bossPh) kick(boss, [{ filter: 'brightness(3.5)', transform: 'translateX(-50%) scale(1.05)' }, { filter: 'brightness(1)', transform: 'translateX(-50%) scale(1)' }], 520); bossPh = phase; for (let i = 0; i < bossBar.n.children.length; i++) bossBar.n.children[i].classList.toggle('past', phase > i + 1); }
     },
     banner(title, sub, sec = 3) {
-      clearTimeout(bannerT); const t = carved(title, { size: title.length > 16 ? 32 : 42, track: 10 }), rl = h('rl'), sb = sub ? h('bsub', text(sub, { size: 14, track: 18 })) : null; banner.replaceChildren(h('bshade'), t, rl, sb || ''); banner.classList.remove('off'); banner.classList.add('on');
+      clearTimeout(bannerT); bannerNow = title; const t = carved(title, { size: title.length > 16 ? 32 : 42, track: 10 }), rl = h('rl'), sb = sub ? h('bsub', text(sub, { size: 14, track: 18 })) : null; banner.replaceChildren(h('bshade'), t, rl, sb || ''); banner.classList.remove('off'); banner.classList.add('on');
       if (calm.matches) banner.animate([{ opacity: 0 }, { opacity: 1 }], 150); else { t.animate([{ opacity: 0, transform: 'scale(1.35)', filter: 'brightness(4)' }, { opacity: 1, transform: 'scale(1)', filter: 'brightness(2)', offset: 0.45 }, { opacity: 1, transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 380, easing: 'cubic-bezier(.3,0,.2,1)' }); rl.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 420, delay: 130, fill: 'backwards', easing: 'cubic-bezier(.1,.8,.2,1)' }); sb?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 300, fill: 'backwards' }); }
-      bannerT = setTimeout(() => { banner.classList.remove('on'); banner.classList.add('off'); }, sec * 1000);
+      bannerT = setTimeout(() => { bannerNow = null; banner.classList.remove('on'); banner.classList.add('off'); }, sec * 1000);
     },
     prompt(t) { t = t || null; if (t === promptNow) return; promptNow = t; if (t) { prompt.replaceChildren(...t.split('\n').map((l) => keyLine(l, 14))); prompt.classList.add('on'); kick(prompt, [{ opacity: 0, transform: 'translate(-50%,25%)' }, { opacity: 1, transform: 'translate(-50%,0)' }], 130); } else prompt.classList.remove('on'); },
     subtitle(who, line, sec = 4) { clearTimeout(subT); if (!line) { subs.classList.remove('on'); return; } const L = String(line).length, n = L / Math.ceil(L / 60) * 1.12, out = ['']; for (const w of String(line).split(' ')) { const l = out[out.length - 1]; if (l && l.length + w.length > n) out.push(w); else out[out.length - 1] = l ? `${l} ${w}` : w; } subs.replaceChildren(who ? text(who, { size: 10.5, track: 26, cls: 'who' }) : '', ...out.map((l) => text(l, { size: 15 }))); subs.classList.add('on'); subT = setTimeout(() => subs.classList.remove('on'), sec * 1000); },
     pickup(t) { const k = /HEALTH/i.test(t) ? 'heal' : /ARMOR/i.test(t) ? 'plate' : /SHELL|SPIKE/i.test(t) ? '' : 'gain', p = h('pick ' + k, text(t, { size: 13, face: 'head', track: 10 })); picks.append(p); while (picks.children.length > 4) picks.firstChild.remove(); const a = p.animate([{ opacity: 0, transform: calm.matches ? 'none' : 'translateX(-20%)' }, { opacity: 1, transform: 'none', offset: 0.07 }, { opacity: 1, transform: 'none', offset: 0.8 }, { opacity: 0, transform: 'none' }], { duration: 1700, fill: 'forwards' }); a.onfinish = () => p.remove(); },
-    reset() { clearTimeout(bannerT); banner.className = 'banner'; picks.replaceChildren(); kills = 0; this.prompt(null); this.boss(null); this.subtitle(null); },
+    reset() { clearTimeout(bannerT); bannerNow = null; banner.className = 'banner'; picks.replaceChildren(); kills = 0; this.prompt(null); this.boss(null); this.subtitle(null); },
   };
 }

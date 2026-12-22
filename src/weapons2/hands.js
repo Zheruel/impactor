@@ -127,12 +127,15 @@ import { turn } from './hard.js';
 function lathe2(p) { return turn(p, { seg: 16, w: 0.0008 }); }
 
 const cache = {};
-export function armGeometry() {
-  if (cache.fore) return cache; const F = sculptFore(), H = sculptHand();
+/** The same work in slices, so loading never holds the page: await prepareArms(tick) before the first createArm. */
+export async function prepareArms(tick) { const it = steps(); while (!it.next().done) await tick(); }
+export function armGeometry() { if (!cache.done) for (const _ of steps()); return cache; }
+function* steps() {
+  if (cache.done) return; const F = sculptFore(), H = sculptHand();
   const dirt = (x, y, z, c, base) => { const n = fbm3(x * 34, y * 34, z * 22, 3); c.setRGB(...base); const red = noise3(x * 60, y * 60, z * 40) * 0.1; c.r *= 1 + red * 0.4; c.g *= 1 - red * 0.5; if (n > -0.05) c.lerp(new THREE.Color(0.062, 0.047, 0.035), Math.min(0.62, (n + 0.05) * 1.5)); return c; };
-  cache.fore = skinGeo(F, (i, c) => { dirt(i.x, i.y, i.z, c, SKIN); if (i.tag === 'vein') { c.r *= 0.88; c.g *= 0.97; c.b *= 1.06; } let d = 1; for (const q of F.scars) d = Math.min(d, Math.hypot(i.x - q[0], i.y - q[1], i.z - q[2])); if (d < 0.008) c.lerp(new THREE.Color(0.3, 0.155, 0.12), smoothstep(0.008, 0.002, d) * 0.7); return c; });
-  cache.hand = skinGeo(H, (i, c) => { dirt(i.x, i.y, i.z, c, SKIN); let kn = 0; for (let q = 0; q < 4; q++) for (const z of [W + KZ[q], W + KZ[q] - L1[q], W + KZ[q] - L1[q] - L2[q]]) if (i.ny > 0.2) kn = Math.max(kn, Math.exp(-(((i.z - z) / 0.008) ** 2)) * smoothstep(0.016, 0.004, Math.abs(i.x - KX[q]))); c.r *= 1 + kn * 0.12; c.g *= 1 - kn * 0.18; c.b *= 1 - kn * 0.2; if (i.y < -0.01 && i.ny < -0.3) c.lerp(new THREE.Color(0.24, 0.135, 0.095), 0.35); return c; });
-  cache.vFore = bakeVolume(F, 0.0018); cache.vHand = bakeVolume(H, 0.00098); cache.gear = { L: armour(F, H, false), R: armour(F, H, true) }; for (const k of 'LR') nails(cache.gear[k]); return cache;
+  cache.fore = skinGeo(F, (i, c) => { dirt(i.x, i.y, i.z, c, SKIN); if (i.tag === 'vein') { c.r *= 0.88; c.g *= 0.97; c.b *= 1.06; } let d = 1; for (const q of F.scars) d = Math.min(d, Math.hypot(i.x - q[0], i.y - q[1], i.z - q[2])); if (d < 0.008) c.lerp(new THREE.Color(0.3, 0.155, 0.12), smoothstep(0.008, 0.002, d) * 0.7); return c; }); yield;
+  cache.hand = skinGeo(H, (i, c) => { dirt(i.x, i.y, i.z, c, SKIN); let kn = 0; for (let q = 0; q < 4; q++) for (const z of [W + KZ[q], W + KZ[q] - L1[q], W + KZ[q] - L1[q] - L2[q]]) if (i.ny > 0.2) kn = Math.max(kn, Math.exp(-(((i.z - z) / 0.008) ** 2)) * smoothstep(0.016, 0.004, Math.abs(i.x - KX[q]))); c.r *= 1 + kn * 0.12; c.g *= 1 - kn * 0.18; c.b *= 1 - kn * 0.2; if (i.y < -0.01 && i.ny < -0.3) c.lerp(new THREE.Color(0.24, 0.135, 0.095), 0.35); return c; }); yield;
+  cache.vFore = bakeVolume(F, 0.0018); yield; cache.vHand = bakeVolume(H, 0.00098); yield; cache.gear = { L: armour(F, H, false), R: null }; yield; cache.gear.R = armour(F, H, true); for (const k of 'LR') nails(cache.gear[k]); cache.done = true;
 }
 const flipX = (g) => { const o = g.clone(); for (const k of ['position', 'normal']) { const a = o.attributes[k].array; for (let i = 0; i < a.length; i += 3) a[i] *= -1; } const x = o.index.array; for (let i = 0; i < x.length; i += 3) { const t = x[i]; x[i] = x[i + 1]; x[i + 1] = t; } return o; };
 

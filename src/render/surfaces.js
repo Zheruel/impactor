@@ -1,6 +1,7 @@
 // Scanned surface library. Every set is two tiling 1K textures in public/tex/pbr: <name>_a (albedo, sRGB) and <name>_n (normal x, normal y, roughness).
 // mean = average linear albedo, so a surface can be recoloured without losing its real variation. nk = normal strength.
 import * as THREE from 'three';
+import { fill } from '../core/textures.js';
 export const SETS = {
   rock: { mean: [0.106, 0.092, 0.079] }, cliff: { mean: [0.058, 0.05, 0.043] }, lichen: { mean: [0.076, 0.075, 0.062] }, mud: { mean: [0.045, 0.04, 0.031] }, leaves: { mean: [0.049, 0.043, 0.037] }, soil: { mean: [0.077, 0.064, 0.046] },
   gravel: { mean: [0.085, 0.081, 0.073] }, slate: { mean: [0.034, 0.032, 0.027] }, wall: { mean: [0.108, 0.093, 0.076] }, block: { mean: [0.033, 0.031, 0.027] }, flag: { mean: [0.068, 0.059, 0.05] }, cobble: { mean: [0.042, 0.037, 0.033] },
@@ -10,10 +11,10 @@ export const SETS = {
 /** Older names used by models written before the library existed. */
 export const ALIAS = { stone: 'rock', scales: 'hide', metal: 'iron', dirt: 'mud' };
 export const setName = (n) => (SETS[n] ? n : ALIAS[n] || 'rock');
-let aniso = 8, L = null; const wait = [];
+let aniso = 8; const wait = [];
 function tex(file, srgb) {
-  L ||= new THREE.TextureLoader(); const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  wait.push(new Promise((res) => L.load(`${import.meta.env?.BASE_URL ?? './'}tex/pbr/${file}.webp`, (q) => { t.image = q.image; t.needsUpdate = true; res(); }, undefined, () => { console.warn('texture missing', file); res(); }))); return t;
+  const t = new THREE.Texture(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  wait.push(fill(t, `${import.meta.env?.BASE_URL ?? './'}tex/pbr/${file}.webp`).catch(() => console.warn('texture missing', file))); return t;
 }
 /** { a, n, mean, nk } for a set name (or old alias). Loads on first use; await texturesReady() before showing anything. */
 export function surface(name) { const s = SETS[setName(name)]; if (!s.a) { s.a = tex(`${setName(name)}_a`, true); s.n = tex(`${setName(name)}_n`, false); s.meanV = new THREE.Vector3(...s.mean); s.nk ??= 1; } return s; }

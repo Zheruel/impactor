@@ -1,12 +1,13 @@
 // The storm sky: image based light for every surface, and the picture behind the level.
 import * as THREE from 'three';
+import { TexLoader } from '../core/textures.js';
 import { G } from './materials.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 const url = (f) => `${import.meta.env?.BASE_URL ?? './'}tex/sky/${f}`;
 export const SKY = { map: { value: null } };
 /** Loads the sky and returns a prefiltered environment texture. */
 export async function loadSky(renderer) {
-  const [hdr, pic] = await Promise.all([new HDRLoader().loadAsync(url('storm.hdr')), new THREE.TextureLoader().loadAsync(url('storm.webp'))]);
+  const [hdr, pic] = await Promise.all([new HDRLoader().loadAsync(url('storm.hdr')), new TexLoader().loadAsync(url('storm.webp'))]);
   pic.wrapS = THREE.RepeatWrapping; pic.colorSpace = THREE.SRGBColorSpace; pic.anisotropy = 4; SKY.map.value = pic;
   hdr.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer), env = pm.fromEquirectangular(hdr).texture; pm.dispose(); hdr.dispose(); return env;
 }

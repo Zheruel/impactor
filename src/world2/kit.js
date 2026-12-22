@@ -4,6 +4,7 @@
 //
 // Build order: a half fills col / batch / props / fires, then index.js calls finish() on each once. World space everywhere: 1 unit = 1 m, +Y up, march toward -Z.
 import * as THREE from 'three';
+import { TexLoader } from '../core/textures.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { MeshoptSimplifier } from 'three/examples/jsm/libs/meshopt_simplifier.module.js';
@@ -64,7 +65,7 @@ export class Collider {
 export const woodMaterial = (o) => grainMaterial('wood', { color: 0x8c867e, ...o });
 /** Same for tree bark ('trunk'): uv.v runs up the tree. desat 0..1 greys the scan, bump scales its normals. Works in props.define() as it is. */
 export function grainMaterial(set, { color = 0xffffff, desat = 0, bump = 1.3, moss = 0.6 } = {}) {
-  const L = new THREE.TextureLoader(), t = (f, srgb) => { const x = L.load(`${import.meta.env?.BASE_URL ?? './'}tex/pbr/${set}_${f}.webp`); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
+  const L = new TexLoader(), t = (f, srgb) => { const x = L.load(`${import.meta.env?.BASE_URL ?? './'}tex/pbr/${set}_${f}.webp`); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.anisotropy = 8; if (srgb) x.colorSpace = THREE.SRGBColorSpace; return x; };
   const m = new THREE.MeshStandardMaterial({ map: t('a', true), color, vertexColors: true, roughness: 1, metalness: 0 }), u = { tWN: { value: t('n', false) }, uDes: { value: desat }, uBm: { value: bump }, uMs: { value: moss } }; m.userData.needsUv = true; m.userData.u = u; m.customProgramCacheKey = () => 'grain';
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u, G); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n varying vec3 vWN; varying vec3 vPP;').replace('#include <fog_vertex>', '#include <fog_vertex>\n { mat4 pm = modelMatrix;\n#ifdef USE_BATCHING\n pm = modelMatrix * batchingMatrix;\n#endif\n vWN = normalize(mat3(pm)*normal); vPP = (pm*vec4(transformed,1.)).xyz; }');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n varying vec3 vWN, vPP; uniform sampler2D tWN; uniform float uRain, uDes, uBm, uMs; vec3 wn; float wWet;')

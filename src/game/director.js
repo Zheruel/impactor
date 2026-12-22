@@ -41,22 +41,22 @@ export class Director {
   /** State for a restart at the start of a zone. */
   restore(name) { const i = ORDER.indexOf(name), g = this.g; this.done = new Set(ORDER.slice(0, i)); this.clearState(); this.zone = null; for (const [j, z] of ORDER.entries()) { const c = ZONES[z]; if (c.gate) this.gate(c.gate, j < i, true); } /* a broken totem stays broken on a retry, and once its zone is behind the player */ const T = ORDER.findIndex((z) => ZONES[z].mode === 'totems'); for (const t of g.world.totems || []) if (i < T || !t.broken) { t.restore?.(); t.hp = t.maxHp = t.hp0 = TOTEM_HP; } g.combat.resetProps(); }
   update(dt) {
-    const g = this.g, P = g.player; if (g.giant) { if (g.giant.dead || g.giant.gone) { g.giant = null; g.ui.boss(null); } else g.ui.boss('SHRINE-BEARER', g.giant.hp / g.giant.maxHp, 1, 1); } if (this.promptT > 0 && (this.promptT -= dt) <= 0) g.ui.prompt(null); if (P.dead) return;
+    const g = this.g, P = g.player; if (g.giant) { if (g.giant.dead || g.giant.gone) { g.giant = null; g.ui.boss(null); } else g.ui.boss('SHRINE-BEARER', g.giant.hp / g.giant.maxHp, 1, 1); } if (this.promptT > 0 && (this.promptT -= dt) <= 0) g.ui.prompt(null); if (P.dead) return; this._secrets();
     if (this.promptT <= 0 && this.prompts.length && (this.promptWait -= dt) <= 0 && !speaking()) { const k = this.prompts.shift(); if (k !== 'finish') this.prompt(k, 6); this.promptWait = 5; }
     const next = ORDER.find((z) => !this.done.has(z)), at = this.active ? ORDER[ORDER.indexOf(this.zone) + 1] : next;
     if (!this.active) { if (next && g.world.zones[next]?.enter.containsPoint(P.pos)) this.start(next); return; }
-    const c = this.cfg, alive = g.enemies.alive; this._rescue(dt, alive); this._secrets();
+    const c = this.cfg, alive = g.enemies.alive; this._rescue(dt, alive);
     /* at a shut gate: say why */ this.whyT = (this.whyT || 0) - dt; const G = c.gate && g.world.gates[c.gate]; if (G && !G.isOpen && this.whyT <= 0 && G.box.distanceToPoint(P.pos) < 7) { this.whyT = 9; const n = (g.world.totems || []).filter((t) => !t.broken).length; g.ui.banner(c.mode === 'totems' && n ? `${n} TOTEM${n === 1 ? ' HOLDS' : 'S HOLD'} THE GATE` : 'KILL THEM ALL', '', 2); }
     if (this.queue.length) { this.qT -= dt; if (this.qT <= 0 && alive < c.cap) { this.spawnOne(this.queue.shift()); this.qT = this.queue.length > 8 ? rand(0.08, 0.25) : rand(0.25, 0.6); } }
     else if (c.mode === 'hold') { if (alive <= (c.waves[this.wave + 1] ? 3 : 0)) { this.clearT = this.clearT < 0 ? 0.9 : this.clearT - dt; if (this.clearT <= 0) { this.clearT = -1; this.nextWave(); } } }
     else if (c.mode === 'march') {
-      this.idleT = alive < 3 ? this.idleT + dt : 0; const moved = P.pos.distanceTo(this.packAt) > 17; if (this.packs.length && alive < c.cap * 0.55 && (moved || this.idleT > 7)) { this.push(this.packs.shift()); this.packAt.copy(P.pos); this.idleT = 0; }
+      this.idleT = alive < 3 ? this.idleT + dt : 0; const moved = P.pos.distanceTo(this.packAt) > 17; if (this.packs.length && alive < c.cap * 0.66 && (moved || this.idleT > 7)) { this.push(this.packs.shift()); this.packAt.copy(P.pos); this.idleT = 0; }
       if (!this.packs.length && alive <= 1 && c.gate) { this.finish(); return; } if (at && g.world.zones[at]?.enter.containsPoint(P.pos) && (!c.gate || g.world.gates[c.gate]?.isOpen)) { this.finish(); this.start(at); return; }
     } else if (c.mode === 'totems') { if (this.packs && (this.addT -= dt) <= 0 && alive < c.cap * 0.5) { this.addT = rand(5, 9); this.push(this.packs[(Math.random() * this.packs.length) | 0]); } if (!this.packs && alive === 0) this.finish(); }
     else if (g.boss && !g.boss.dead && g.boss.phaseN > 1 && g.boss.addsT <= 0 && alive < 5) { g.boss.addsT = 17; this.push({ thrall: 5 }); }
     if (g.giant && !this.queue.length && alive < 9 && (this.gT = (this.gT ?? 6) - dt) <= 0) { this.gT = 9; this.push({ thrall: 5 }); }
     this.lull -= dt; if (this.lull <= 0) { this.lull = 1.2; let w = 0; for (const e of g.enemies.list) if (!e.dead) w += e.heavy ? 5 : e.def.small ? 0.6 : 1.4; g.audio.intensity(c.mode === 'boss' ? (g.boss?.phaseN >= 2 ? 3 : 2) : w === 0 ? 0 : clamp(1 + Math.floor((w + P.combo * 0.3) / 6), 1, 3)); }
-    g.enemies.limits.melee = g.diff.melee + (alive > 7 ? 1 : 0); g.enemies.limits.ranged = g.diff.ranged;
+    g.enemies.limits.melee = g.diff.melee + (alive > 5 ? 1 : 0) + (alive > 13 ? 1 : 0); g.enemies.limits.ranged = g.diff.ranged + (alive > 9 ? 1 : 0);
   }
 }
 export { ORDER, sum };

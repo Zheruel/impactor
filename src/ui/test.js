@@ -17,7 +17,7 @@ const add = (y, x, e) => { e.style.position = 'absolute'; e.style.left = `calc(v
   banner() { hud({ combo: 0 }); ui.banner('BONE CAUSEWAY', 'THEY BUILT IT FROM THEIR DEAD.', 60); },
   title() { ui.title(menus); }, settings() { ui.title(menus); ui.page('settings'); }, controls() { ui.title(menus); ui.page('controls'); },
   pause() { ui.pause(menus); }, psettings() { ui.pause(menus); ui.page('settings'); }, pcontrols() { ui.pause(menus); ui.page('controls'); },
-  death() { ui.death({ onRetry: log('retry') }); }, victory() { ui.victory({ time: 1421, kills: 148, parries: 61, perfect: 23, accuracy: 0.71, damageTaken: 412, rank: q.get('rank') || 'S' }, { onAgain: log('again') }); },
+  death() { ui.death({ onRetry: log('retry') }); }, victory() { ui.victory({ time: 1421, kills: 148, parries: 61, perfect: 23, accuracy: 0.71, damageTaken: 412, secrets: 3, secretsAll: 7, rank: q.get('rank') || 'S' }, { onAgain: log('again') }); },
   loading() { ui.loading(+(q.get('p') ?? 0.62), 'EXHUMING BONES'); },
   logo() { add(20, 60, logo({ width: 1160 })); },
   font() { add(20, 30, text('ABCDEFGHIJKLM', { size: 72 })); add(120, 30, text('NOPQRSTUVWXYZ', { size: 72 })); add(220, 30, text('0123456789 .,:;!?\'"-+/()%&×<>', { size: 48 })); add(300, 30, text('ABCDEFGHIJKLMNOPQRSTUVWXYZ', { size: 40, face: 'text' })); add(360, 30, text('THE QUICK BROWN FOX JUMPS OVER THE LAZY DINOSAUR 0123456789', { size: 18 })); add(395, 30, text('CYAN FIRE IS UNSTABLE. MEET IT WITH THE SHIELD, AND SEND IT HOME.', { size: 15 })); add(430, 30, text('KILLS 128   ACCURACY 74%   TIME 12:08', { size: 26 })); add(480, 40, text('ORRATYRANT', { size: 90 })); add(600, 40, text('THE SUMMIT', { size: 60 })); },

@@ -97,7 +97,7 @@ export const NOOKS = [
 export const nook = (x, z) => { let d = 1e9; for (const n of NOOKS) if (Math.abs(n.c[1] - z) < 22 && Math.abs(n.c[0] - x) < 22) d = Math.min(d, sm(polyline(n.way, x, z) - n.half, Math.hypot(x - n.c[0], z - n.c[1]) - n.r, 0.8)); return d; };
 /** Distance to a polyline and position along it: writes PL.d, PL.s (metres), PL.len. */
 export const PL = { d: 0, s: 0, len: 0 };
-export function polyline(L, x, z) { let best = 1e9, bs = 0, acc = 0; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (l * l)), q = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (q < best) { best = q; bs = acc + t * l; } acc += l; } PL.d = best; PL.s = bs; PL.len = acc; return best; }
+export function polyline(L, x, z) { let best = 1e9, bs = 0, acc = 0; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.sqrt(dx * dx + dz * dz), t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (l * l)), ex = x - a[0] - dx * t, ez = z - a[1] - dz * t, q = Math.sqrt(ex * ex + ez * ez); if (q < best) { best = q; bs = acc + t * l; } acc += l; } PL.d = best; PL.s = bs; PL.len = acc; return best; }
 const box = (x, z, x0, x1, z0, z1, r) => { const qx = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + r, qz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + r; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r; };
 const sm = (a, b, k) => { const h = clamp(0.5 + (0.5 * (b - a)) / k); return lerp(b, a, h) - k * h * (1 - h); };
 /** Signed distance to the edge of the walkable south: negative inside. The banks, cliffs and the invisible fence follow it. */

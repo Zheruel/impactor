@@ -1,12 +1,13 @@
 // The two flora shaders (leaf, wood) and their shadow versions. One vertex stage places and sways every plant on the GPU: trees (BatchedMesh), small plants (instanced pool) and static pieces (vines, roots).
 import * as THREE from 'three';
+import { TexLoader } from '../../core/textures.js';
 import { G } from '../../render/materials.js';
 import { RECT, SIZE } from './atlas.js';
 const url = (f) => `${import.meta.env?.BASE_URL ?? './'}tex/${f}`;
 /** uWind = direction x, z, steady strength, gust. */
 export const W = { uWind: { value: new THREE.Vector4(0.8, 0.6, 1, 0) }, tLA: { value: null }, tLN: { value: null }, tTA: { value: null }, tTN: { value: null }, tMA: { value: null }, tMN: { value: null }, tFA: { value: null }, tFN: { value: null }, tGr: { value: null }, uSat: { value: 1.2 }, uTrans: { value: 1 } };
 export async function loadTextures(E) {
-  const L = new THREE.TextureLoader(), ani = Math.min(8, E.renderer.capabilities.getMaxAnisotropy()), get = async (f, srgb, rep, a = 4) => { const t = await L.loadAsync(url(f)); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = rep ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(ani, a); return t; };
+  const L = new TexLoader(), ani = Math.min(8, E.renderer.capabilities.getMaxAnisotropy()), get = async (f, srgb, rep, a = 4) => { const t = await L.loadAsync(url(f)); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = t.wrapT = rep ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = Math.min(ani, a); return t; };
   const [a, n, ta, tn, ma, mn, fa, fn, fall, lava] = await Promise.all([get('flora/leaf_a.webp', true, false), get('flora/leaf_n.webp', false, false), get('flora/bark_a.webp', true, true, 8), get('flora/bark_n.webp', false, true, 8), get('flora/carpet_a.webp', true, true), get('flora/carpet_n.webp', false, true), get('flora/meat_a.webp', true, true), get('flora/meat_n.webp', false, true), get('flora/fall.webp', false, true), get('flora/lava.webp', true, true)]);
   W.tLA.value = a; W.tLN.value = n; W.tTA.value = ta; W.tTN.value = tn; W.tMA.value = ma; W.tMN.value = mn; W.tFA.value = fa; W.tFN.value = fn; W.tGr.value ||= groundTable([]); return { fall, lava };
 }

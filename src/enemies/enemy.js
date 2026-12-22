@@ -9,7 +9,7 @@ const V = THREE.Vector3, _a = new V(), _b = new V(), _d = new V(), _n = { x: 0, 
 const CUE = new Set(['raptor:bite', 'spitter:spit', 'warhorn:sweep', 'anky:tail', 'behemoth:sweep', 'rex:bite']);
 
 const _s = new THREE.Vector3(), STEP = { warhorn: { sfx: 'stepHeavy', shake: 0.12, far: 22, vol: 0.8, dust: 2, size: 0.7 }, anky: { sfx: 'stepHeavy', shake: 0.09, far: 20, vol: 0.6, dust: 1, size: 0.6 }, behemoth: { sfx: 'behemothStep', shake: 0.24, far: 38, vol: 0.9, dust: 4, size: 1.3 }, rex: { sfx: 'rexStomp', shake: 0.28, far: 45, vol: 0.55, dust: 4, size: 1.4 } };
-const HOT = new Set(['slam', 'quake', 'charge', 'stomp', 'tailSweep', 'beam']);
+const HOT = new Set(['slam', 'quake', 'charge', 'stomp', 'tailSweep', 'beam', 'spray']);
 export class Enemy {
   constructor(g, rig, def, pos, yaw = 0) {
     this.g = g; this.rig = rig; this.def = def; this.type = def.type; this.pos = pos.clone(); this.vel = new V(); this.kb = new V(); this.yaw = yaw; this.turn = 0; this.maxHp = def.hp * (def.boss ? 1 : g.diff.hp); this.hp = this.maxHp; this.radius = rig.radius; this.height = rig.height; this.heavy = !!def.heavy; this.boss = !!def.boss; this.fly = !!def.fly; this.big = !!def.big;
@@ -113,7 +113,7 @@ export class Enemy {
     const p = this.p, s = Math.sin(this.yaw), c = Math.cos(this.yaw), P = this.g.player; p.speed = this.vel.x * s + this.vel.z * c; p.strafe = this.vel.x * c - this.vel.z * s; p.turn = this.turn; this.turn *= 0.8; p.grounded = this.grounded; p.action = this.action; p.t = this.action ? clamp(this.at / this.ad) : 0; p.hurt = this.hurt; p.hurtSide = this.hurtSide; p.stun = clamp(this.stun); p.telegraph = this.telegraph; p.airborne = !!this.launched; p.limp = this.limp || 0; p.dazed = this.dazed > 0 ? 1 : 0; p.aimYaw = damp(p.aimYaw, clamp(wrapAngle(this.toYaw - this.yaw), -1.1, 1.1), 7, dt); p.aimPitch = damp(p.aimPitch, clamp(Math.atan2(P.eye.y - (this.pos.y + this.height * 0.8), Math.max(this.dist, 1)), -0.7, 0.7), 7, dt);
   }
   /** Attacks the shield cannot turn: the body heats orange until the blow lands. (Cyan is kept for what can be parried.) */
-  _warn() { if (!this.heavy || this.state !== 'attack' || !HOT.has(this.action)) return 0; const m = this.rig.marks[this.action] ?? 0.45, t = this.at / this.ad; return t < m ? clamp(t / (m * 0.5)) * (0.62 + 0.2 * Math.sin(this.g.E.time * 20)) : Math.max(0, 0.6 - (t - m) * 5); }
+  _warn() { if (!(this.heavy || this.action === 'spray') || this.state !== 'attack' || !HOT.has(this.action)) return 0; const m = this.rig.marks[this.action] ?? 0.45, t = this.at / this.ad; return t < m ? clamp(t / (m * 0.5)) * (0.62 + 0.2 * Math.sin(this.g.E.time * 20)) : Math.max(0, 0.6 - (t - m) * 5); }
   _pose(dt) { const r = this.rig.root; r.position.copy(this.pos); r.rotation.y = this.yaw; if (this.bank !== undefined) { r.rotation.order = 'YXZ'; r.rotation.x = this.pitch || 0; r.rotation.z = this.bank; } this.p.time = this.g.E.time + this.phase; this.rig.update(dt, this.p); const f = this.flash * (this.heavy ? 0.26 : 0.5), h = Math.max(this.heat, this._warn()), dz = this.dazed > 0 ? 0.1 + 0.1 * Math.sin(this.g.E.time * 11) : 0; for (const m of this.rig.mats) { const u = m.userData.u; if (u) { u.uFlash.value = f + dz; if (!this.dead) u.uHeat.value = h; } } }
 }
 
