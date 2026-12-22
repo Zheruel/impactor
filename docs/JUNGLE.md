@@ -1,4 +1,4 @@
-# Kharn: the living jungle (new world direction)
+# Orrun: the living jungle (new world direction)
 
 **This file wins over WAR.md and CONTRACT.md on everything about the world.** The user rejected the medieval look. Target pictures: `docs/target/a.jpg` (start), `b.jpg` (temple), `c.jpg` (boss crater). Look at them before you start and compare every screenshot with them.
 

@@ -1,10 +1,10 @@
-// Kharnotyrant: three-phase boss fight.
+// Orratyrant: three-phase boss fight.
 import * as THREE from 'three';
 import { Enemy } from './enemy.js';
 import { clamp, damp, rand, wrapAngle } from '../core/util.js';
 const V = THREE.Vector3, _a = new V(), _b = new V(), _d = new V(), OR = [4, 1.1, 0.14], CY = [0.4, 4.2, 3.6];
 export class Rex extends Enemy {
-  static def = { type: 'rex', hp: 7200, mass: 60, accel: 3, heavy: true, boss: true, big: true, aim: 0, sfx: { cry: 'rexRoar', death: 'rexDeath' }, roarTime: 3, deathTime: 4.5 };
+  static def = { type: 'rex', hp: 11000, mass: 60, accel: 3, heavy: true, boss: true, big: true, aim: 0, sfx: { cry: 'rexRoar', death: 'rexDeath' }, roarTime: 3, deathTime: 4.5 };
   constructor(...a) { super(...a); this.phaseN = 1; this.poise = 0; this.maxHp *= this.g.diff.boss; this.hp = this.maxHp; this.last = null; this.cd = 1; this.rig.setPhase?.(1); this.beamT = 0; this.addsT = 14; }
   onDamage(d, { part, type }) { if (this.action === 'phase') return 0; const open = this.stun > 0 ? 1.5 : 1; let m = part === 'head' ? 1 : part === 'weak' ? 1 : 0.72; this.poise += type === 'parried' ? d * 1.6 : type === 'charge' ? d : d * 0.25; if (this.poise > 700 && this.stun <= 0 && this.action !== 'phase') { this.poise = 0; this.stagger(3.6); } return d * m * open; }
   stagger(d) { if (this.dead || d <= 0 || this.action === 'phase') return; this.stopBeam(); this.stun = d; this.interrupt('stagger', d); this.g.audio.sfx('rexStagger', { pos: this.pos }); this.g.emit('bossStagger'); }

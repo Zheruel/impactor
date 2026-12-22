@@ -1,6 +1,6 @@
 # Story and script
 
-**Kharn.** When the asteroid came, the kings of Kharn sold their world to Hell to survive it. Now their armies serve it. One king is left, in a temple older than his kind. The jungle around it is dying from the inside.
+**Orrun.** When the asteroid came, the kings of Orrun sold their world to Hell to survive it. Now their armies serve it. One king is left, in a temple older than his kind. The jungle around it is dying from the inside.
 **The Impactor.** A man who fell with that asteroid and did not die. He never speaks.
 **TETHYS.** The mind of his ship. An old war machine. It reports, it warns, it gives the target. Calm, deep, exact, no feelings on display.
 **OSSUARY.** The ship. A gun with a hull around it: the keel is a kilometre of barrel.
@@ -19,7 +19,7 @@ Low, level male voice, about 50 to 60, close and dry, with a faint machine layer
 |---|---|---|
 | t01 | darkness, he wakes | Impactor. You are needed. |
 | t02 | armour locks | Armour sealed. Weapon loaded. |
-| t03 | the planet | Kharn. Its kings sold it to Hell. |
+| t03 | the planet | Its kings sold it to Hell. |
 | t04 | the front seen from orbit | Four armies hold the surface. One temple commands them. |
 | t05 | the target | The last king is inside. Kill him, and the pact ends. |
 | t06 | flak bursts, a wreck drifts past | No ship can land. |

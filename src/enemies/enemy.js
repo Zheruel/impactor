@@ -1,4 +1,5 @@
 // Enemy base class and manager. Per-species brains live in brains.js and boss.js.
+import { FarEyes } from './eyes.js';
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, wrapAngle, rand } from '../core/util.js';
 import { detachMaterials } from './gore.js';
@@ -8,12 +9,13 @@ const V = THREE.Vector3, _a = new V(), _b = new V(), _d = new V(), _n = { x: 0, 
 const CUE = new Set(['raptor:bite', 'spitter:spit', 'warhorn:sweep', 'anky:tail', 'behemoth:sweep', 'rex:bite']);
 
 const _s = new THREE.Vector3(), STEP = { warhorn: { sfx: 'stepHeavy', shake: 0.12, far: 22, vol: 0.8, dust: 2, size: 0.7 }, anky: { sfx: 'stepHeavy', shake: 0.09, far: 20, vol: 0.6, dust: 1, size: 0.6 }, behemoth: { sfx: 'behemothStep', shake: 0.24, far: 38, vol: 0.9, dust: 4, size: 1.3 }, rex: { sfx: 'rexStomp', shake: 0.28, far: 45, vol: 0.55, dust: 4, size: 1.4 } };
+const HOT = new Set(['slam', 'quake', 'charge', 'stomp', 'tailSweep', 'beam']);
 export class Enemy {
   constructor(g, rig, def, pos, yaw = 0) {
     this.g = g; this.rig = rig; this.def = def; this.type = def.type; this.pos = pos.clone(); this.vel = new V(); this.kb = new V(); this.yaw = yaw; this.turn = 0; this.maxHp = def.hp * (def.boss ? 1 : g.diff.hp); this.hp = this.maxHp; this.radius = rig.radius; this.height = rig.height; this.heavy = !!def.heavy; this.boss = !!def.boss; this.fly = !!def.fly; this.big = !!def.big;
     this.sayT = 0; this.idleT = rand(2, 9); this.dead = false; this.active = false; this.gone = false; this.state = 'spawn'; this.st = 0; this.action = null; this.at = 0; this.ad = 1; this.fired = 0; this.cd = rand(0.4, 1.6); this.stun = 0; this.dazed = 0; this.wasDazed = false; this.flash = 0; this.hurt = 0; this.hurtSide = 1; this.telegraph = 0; this.wish = new V(); this.speedMul = rand(0.92, 1.1); this.side = Math.random() < 0.5 ? -1 : 1; this.token = null; this.grounded = true; this.vy = 0; this.pinned = null; this.heat = 0; this.seen = 0; this.los = false; this.losT = rand(0, 0.3); this.p = { time: 0, speed: 0, strafe: 0, turn: 0, grounded: true, action: null, t: 0, aimYaw: 0, aimPitch: 0, hurt: 0, hurtSide: 1, stun: 0, telegraph: 0 }; this.phase = rand(0, 10);
     if (STEP[this.type]) rig.onStep = (x, z, k) => this._foot(x, z, k);
-    rig.root.position.copy(pos); rig.root.rotation.y = yaw; g.E.scene.add(rig.root); for (const m of rig.mats) if (m.userData.u) { m.userData.u.uDissolve.value = 0; m.userData.u.uHeat.value = 0; if (m.userData.u.uEdge) m.userData.u.uEdge.value = def.boss ? 0.1 : 0.3; }
+    rig.root.position.copy(pos); rig.root.rotation.y = yaw; g.E.scene.add(rig.root); for (const m of rig.mats) if (m.userData.u) { m.userData.u.uDissolve.value = 0; m.userData.u.uHeat.value = 0; if (m.userData.u.uEdge) m.userData.u.uEdge.value = def.boss ? 0.15 : 0.55; }
   }
   /** A real foot came down (x, z in the creature's own space): dust, shake and sound where it landed. */
   _foot(x, z, k) {
@@ -110,14 +112,16 @@ export class Enemy {
   _feed(dt) {
     const p = this.p, s = Math.sin(this.yaw), c = Math.cos(this.yaw), P = this.g.player; p.speed = this.vel.x * s + this.vel.z * c; p.strafe = this.vel.x * c - this.vel.z * s; p.turn = this.turn; this.turn *= 0.8; p.grounded = this.grounded; p.action = this.action; p.t = this.action ? clamp(this.at / this.ad) : 0; p.hurt = this.hurt; p.hurtSide = this.hurtSide; p.stun = clamp(this.stun); p.telegraph = this.telegraph; p.airborne = !!this.launched; p.limp = this.limp || 0; p.dazed = this.dazed > 0 ? 1 : 0; p.aimYaw = damp(p.aimYaw, clamp(wrapAngle(this.toYaw - this.yaw), -1.1, 1.1), 7, dt); p.aimPitch = damp(p.aimPitch, clamp(Math.atan2(P.eye.y - (this.pos.y + this.height * 0.8), Math.max(this.dist, 1)), -0.7, 0.7), 7, dt);
   }
-  _pose(dt) { const r = this.rig.root; r.position.copy(this.pos); r.rotation.y = this.yaw; if (this.bank !== undefined) { r.rotation.order = 'YXZ'; r.rotation.x = this.pitch || 0; r.rotation.z = this.bank; } this.p.time = this.g.E.time + this.phase; this.rig.update(dt, this.p); const f = this.flash * (this.heavy ? 0.26 : 0.5), h = this.heat, dz = this.dazed > 0 ? 0.1 + 0.1 * Math.sin(this.g.E.time * 11) : 0; for (const m of this.rig.mats) { const u = m.userData.u; if (u) { u.uFlash.value = f + dz; if (!this.dead) u.uHeat.value = h; } } }
+  /** Attacks the shield cannot turn: the body heats orange until the blow lands. (Cyan is kept for what can be parried.) */
+  _warn() { if (!this.heavy || this.state !== 'attack' || !HOT.has(this.action)) return 0; const m = this.rig.marks[this.action] ?? 0.45, t = this.at / this.ad; return t < m ? clamp(t / (m * 0.5)) * (0.62 + 0.2 * Math.sin(this.g.E.time * 20)) : Math.max(0, 0.6 - (t - m) * 5); }
+  _pose(dt) { const r = this.rig.root; r.position.copy(this.pos); r.rotation.y = this.yaw; if (this.bank !== undefined) { r.rotation.order = 'YXZ'; r.rotation.x = this.pitch || 0; r.rotation.z = this.bank; } this.p.time = this.g.E.time + this.phase; this.rig.update(dt, this.p); const f = this.flash * (this.heavy ? 0.26 : 0.5), h = Math.max(this.heat, this._warn()), dz = this.dazed > 0 ? 0.1 + 0.1 * Math.sin(this.g.E.time * 11) : 0; for (const m of this.rig.mats) { const u = m.userData.u; if (u) { u.uFlash.value = f + dz; if (!this.dead) u.uHeat.value = h; } } }
 }
 
 export class Enemies {
-  constructor(g) { this.g = g; this.list = []; this.tokens = { melee: 0, ranged: 0, heavy: 0, swarm: 0 }; this.limits = { melee: 2, ranged: 2, heavy: 1, swarm: 4 }; this.frame = 0; }
+  constructor(g) { this.g = g; this.list = []; this.tokens = { melee: 0, ranged: 0, heavy: 0, swarm: 0 }; this.limits = { melee: 2, ranged: 2, heavy: 1, swarm: 4 }; this.frame = 0; this.eyes = new FarEyes(g.E.scene); }
   get alive() { let n = 0; for (const e of this.list) if (!e.dead) n++; return n; }
   add(e) { this.list.push(e); return e; }
   raycast(o, d, max, skip, corpses = false) { let best = null; for (const e of this.list) { if (e.dead !== corpses || !e.active || e.gone || skip?.includes(e)) continue; const h = e.ray(o, d, best ? best.dist : max); if (h) best = { ...h, enemy: e }; } return best; }
   clear() { this.g.audio.crowd?.(0); for (const e of this.list) e.remove(); this.list.length = 0; this.tokens = { melee: 0, ranged: 0, heavy: 0, swarm: 0 }; }
-  update(dt) { this.frame++; const P = this.g.player.pos; if (this.frame % 20 === 0) { let n = 0; _b.set(0, 0, 0); for (const e of this.list) if (!e.dead && !e.heavy) { n++; _b.add(e.pos); } this.g.audio.crowd?.(n, n ? _b.divideScalar(n) : undefined); } for (const e of this.list) { const d = e.distTo(P); e.rig.setLod?.(d < 13 ? 0 : d < 30 ? 1 : 2); e.update(dt); } { let n = 0; for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e.dead && !e.gone && !e.heavy && ++n > 16) e.rush = true; } } for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].gone) this.list.splice(i, 1); }
+  update(dt) { this.frame++; const P = this.g.player.pos; this.eyes.update(this.list, this.g.E.camera.position); if (this.frame % 20 === 0) { let n = 0; _b.set(0, 0, 0); for (const e of this.list) if (!e.dead && !e.heavy) { n++; _b.add(e.pos); } this.g.audio.crowd?.(n, n ? _b.divideScalar(n) : undefined); } for (const e of this.list) { const d = e.distTo(P); e.rig.setLod?.(d < 13 ? 0 : d < 30 ? 1 : 2); e.update(dt); } { let n = 0; for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; if (e.dead && !e.gone && !e.heavy && ++n > 16) e.rush = true; } } for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].gone) this.list.splice(i, 1); }
 }

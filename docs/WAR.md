@@ -54,7 +54,7 @@ All use `Gore` (`src/enemies/gore.js`, demo `src/enemies/gore-test.js`). Every r
 | **Warhorn** | `warhorn.js` (new) | 3.4 m biped, massive shoulders and bull horns, one arm is an iron maul | Heavy brute, carnotaur head. Charges, sweeps (parryable), ground slam |
 | **Bastion** | `anky.js` | 6 m long, low, wide, iron-plated tank | Ankylosaur in riveted siege armour that must be shot off piece by piece |
 | **Behemoth** | `behemoth.js` | 8 m ceratopsian war beast carrying a small iron-and-timber siege tower | Giant, two or three in the whole level |
-| **Kharnotyrant** | `rex.js` | 8.5 m tyrannosaur with a chained iron crown-collar | Boss, three phases, loses jaw plates, an arm and an eye |
+| **Orratyrant** | `rex.js` | 8.5 m tyrannosaur with a chained iron crown-collar | Boss, three phases, loses jaw plates, an arm and an eye |
 
 The flying Shrikewing is cut.
 

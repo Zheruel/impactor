@@ -7,13 +7,13 @@ import { el as h, pic, carved, u, preload } from './art.js';
 import { keycap, calm } from './hud.js';
 import { clamp } from '../core/util.js';
 
-export const DEFAULTS = { sensitivity: 1, fov: 95, master: 0.8, music: 0.7, sfx: 0.9, difficulty: 'hunter', shake: 1, invertY: false };
+export const DEFAULTS = { sensitivity: 1, fov: 95, master: 0.8, music: 0.7, sfx: 0.9, difficulty: 'hunter', shake: 1, invertY: false, brightness: 1 };
 const pc = (v) => Math.round(v * 100) + '%';
 const ROWS = [
   { k: 'sensitivity', t: 'MOUSE SENSITIVITY', min: 0.1, max: 3, step: 0.05, f: (v) => v.toFixed(2) }, { k: 'invertY', t: 'INVERT Y', opts: [[false, 'OFF'], [true, 'ON']] }, { k: 'fov', t: 'FIELD OF VIEW', min: 70, max: 120, step: 1, f: (v) => String(Math.round(v)) },
   { k: 'difficulty', t: 'DIFFICULTY', opts: [['hatchling', 'EASY'], ['hunter', 'NORMAL'], ['apex', 'HARD']] },
   { k: 'master', t: 'MASTER VOLUME', min: 0, max: 1, step: 0.05, f: pc }, { k: 'music', t: 'MUSIC', min: 0, max: 1, step: 0.05, f: pc }, { k: 'sfx', t: 'EFFECTS', min: 0, max: 1, step: 0.05, f: pc },
-  { k: 'shake', t: 'SCREEN SHAKE', min: 0, max: 1, step: 0.05, f: pc },
+  { k: 'brightness', t: 'BRIGHTNESS', min: 0.7, max: 1.6, step: 0.05, f: pc }, { k: 'shake', t: 'SCREEN SHAKE', min: 0, max: 1, step: 0.05, f: pc },
 ];
 export const CONTROLS = [[['W', 'A', 'S', 'D'], 'MOVE'], [['SHIFT'], 'SPRINT'], [['SPACE'], 'JUMP'], [['LMB'], 'FIRE'], [['RMB'], 'BLOCK / PARRY'], [['RMB', '+', 'LMB'], 'SHIELD CHARGE'], [['Q'], 'THROW SHIELD'], [['E'], 'MELEE / FINISH'], [['R'], 'RELOAD'], [['ESC'], 'PAUSE']];
 const DEATH = ['PARRY CYAN ATTACKS TO STAGGER THE ATTACKER.', 'FINISH STAGGERED ENEMIES TO RESTORE HEALTH.', 'SHOOT THE LEGS TO SLOW A TARGET.', 'KEEP MOVING.'];
@@ -93,9 +93,9 @@ export function createMenus(rootEl, hooks) {
       if (p >= 1 && !ld.done) { ld.done = true; const me = ld; setTimeout(() => { if (ld === me) api.loading(null); }, 900); }
     },
     // ---------- title: an album cover. Logo above, hero and eclipse in the middle (3D), one forged button below.
-    title({ onStart, onSettings, settings: s, onChange: cb } = {}) {
+    title({ onStart, onContinue, onSettings, settings: s, onChange: cb } = {}) {
       const from = ld; adopt(s, cb); if (end) api.hideEnd(); drop(pause); pause = null; title?.remove();
-      const lg = logo({ width: LOGO_W }), view = h('view main', lg, h('gap')); title = shell('title', view, [['START', () => onStart?.()], ['SETTINGS', 'settings'], ['CONTROLS', 'controls']], { onSettings, lead: true }); title._logo = lg; const list = view.lastChild;
+      const lg = logo({ width: LOGO_W }), view = h('view main', lg, h('gap')); title = shell('title', view, [...(onContinue ? [['CONTINUE', () => onContinue()], ['NEW GAME', () => onStart?.()]] : [['START', () => onStart?.()]]), ['SETTINGS', 'settings'], ['CONTROLS', 'controls']], { onSettings, lead: true }); title._logo = lg; const list = view.lastChild;
       if (from) { // the molten logo rises off the loading screen and cools into steel
         ld = null; const y0 = from.lg.getBoundingClientRect().top; rootEl.append(title); title._home(); from.el.remove(); const y1 = lg.getBoundingClientRect().top; if (calm.matches) return; const veil = h('veil'), flash = h('strike'); title.prepend(veil); title.append(flash);
         veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1500, delay: 160, fill: 'both', easing: 'cubic-bezier(.3,0,.4,1)' }).onfinish = () => veil.remove(); flash.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.8)', offset: 0.18 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }], { duration: 900, fill: 'both', easing: 'ease-out' }).onfinish = () => flash.remove();

@@ -1,10 +1,10 @@
-// Kharn from orbit: a green living world under storm cloud, and the thing that is eating it: burning veins and dead black land that spread from one crater over a third of the globe.
+// Orrun from orbit: a green living world under storm cloud, and the thing that is eating it: burning veins and dead black land that spread from one crater over a third of the globe.
 import * as THREE from 'three';
 import { NOISE, ADD } from './fxkit.js';
 export const R = 30000;
 export function createOrbit(tex) {
   const root = new THREE.Group(), centre = new THREE.Vector3(0, 0, -36000), sun = new THREE.Vector3(-0.8, 0.36, 0.34).normalize(), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3();
-  const u = { tS: { value: tex.storm }, tF: { value: tex.front }, tK: { value: tex.kharn }, tW: { value: tex.wound }, tC: { value: tex.canopy }, uT: { value: 0 }, uL: { value: sun }, uC: { value: centre }, uX: { value: X }, uY: { value: Y }, uZ: { value: Z }, uFire: { value: 1 }, uFlash: { value: 1 }, uClear: { value: 0 }, uNearD: { value: 0 }, uSunK: { value: 1 } };
+  const u = { tS: { value: tex.storm }, tF: { value: tex.front }, tK: { value: tex.orrun }, tW: { value: tex.wound }, tC: { value: tex.canopy }, uT: { value: 0 }, uL: { value: sun }, uC: { value: centre }, uX: { value: X }, uY: { value: Y }, uZ: { value: Z }, uFire: { value: 1 }, uFlash: { value: 1 }, uClear: { value: 0 }, uNearD: { value: 0 }, uSunK: { value: 1 } };
   const aim = (from, spin = 0) => { Z.copy(from).sub(centre).normalize(); X.set(0, 1, 0).cross(Z).normalize(); Y.crossVectors(Z, X); const c = Math.cos(spin), s = Math.sin(spin), x = X.clone(); X.multiplyScalar(c).addScaledVector(Y, s); Y.multiplyScalar(c).addScaledVector(x, -s); }; aim(new THREE.Vector3(0, 0, 0));
   const planet = new THREE.Mesh(new THREE.SphereGeometry(R, 220, 140), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec3 vN, vV; uniform vec3 uC; void main(){ vec4 w = modelMatrix*vec4(position,1.); vN = normalize(position); vV = cameraPosition-w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }', fragmentShader: /* glsl */`${NOISE}
     uniform sampler2D tS, tF, tK, tW, tC; uniform float uT, uFire, uFlash, uClear, uNearD, uSunK; uniform vec3 uL, uX, uY, uZ; varying vec3 vN, vV;

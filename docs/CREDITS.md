@@ -211,13 +211,19 @@ From [iNaturalist](https://www.inaturalist.org) observations. Changed: cleaned, 
 | `public/fonts/text.woff2` | [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed), The Barlow Project Authors | SIL Open Font License 1.1 |
 | `public/fonts/head.woff2` | [Saira Extra Condensed](https://fonts.google.com/specimen/Saira+Extra+Condensed), The Saira Project Authors | SIL Open Font License 1.1 |
 
+Licence texts: `public/fonts/OFL-*.txt`.
+
 ## Scanned surfaces, props and sky
 
 `public/tex/pbr`, `public/scan`, `public/tex/sky`: [Poly Haven](https://polyhaven.com), CC0. `hide`, `skin`, `flesh`, `bone`, `iron` and `char` were generated for this game with an image model. `wood` is [Rough Wood](https://polyhaven.com/a/rough_wood), `trunk` is [Bark Brown 02](https://polyhaven.com/a/bark_brown_02).
 
 ## Intro pictures
 
-`public/tex/intro2/kharn.webp`, `canopy.webp`, `wound.webp` and `leaves.webp` were generated for this project with an image model.
+All of `public/tex/intro2/` (`orrun`, `canopy`, `wound`, `leaves`, `storm`, `front`, `puffs`, `bursts`) was generated for this project with an image model.
+
+## Effects and baked light
+
+`public/tex/fx/`: `vol0`, `vol1` and `flame` are simulated by `src/fx/bake/sim.py`; the source pictures of `marks` and `air` were generated for this project with an image model and packed by `src/fx/bake/pack.py`. `public/tex/keep/light.bin` is light baked from the level itself (`src/world2/keep/dev/bake.mjs`).
 
 ## Flora kit
 

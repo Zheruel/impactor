@@ -1,4 +1,4 @@
-// Kharnotyrant: the king's tyrannosaur. A crown of black iron blades and tusks bound round its neck, a yoke of giant bones with two hanging fire bowls, jaw plates, and a body that comes apart over three phases.
+// Orratyrant: the king's tyrannosaur. A crown of black iron blades and tusks bound round its neck, a yoke of giant bones with two hanging fire bowls, jaw plates, and a body that comes apart over three phases.
 import * as THREE from 'three';
 import { Flesh, vec, xform, crease, warts, tone, join, ironTone, boneMul, stoneMul, spikeTone, leatherTone, rope, fitPlate, around, strap, links, fang, keratin, eyeball, scute } from './heavy-sculpt.js';
 import { longbone, root, leaf, litter, hot } from './heavy-ancient.js';

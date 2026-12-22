@@ -1,7 +1,7 @@
 // Level flow: plays the encounters from encounters.js, gates, checkpoints, prompts, music intensity.
 import * as THREE from 'three';
 import { rand, clamp } from '../core/util.js';
-import { say } from './lines.js';
+import { say, speaking } from './lines.js';
 import { ORDER, ZONES, PROMPT } from './encounters.js';
 const V = THREE.Vector3, _a = new V(), HEAVY = new Set(['anky', 'warhorn', 'behemoth', 'rex']), sum = (w) => Object.values(w || {}).reduce((a, b) => a + b, 0);
 const TOTEM_HP = 640; // about three blasts from close by
@@ -37,19 +37,21 @@ export class Director {
   }
   /** Stragglers must never hide or hold up a fight. */
   _rescue(dt, alive) { const g = this.g, c = this.cfg, march = c.mode === 'march'; const B = g.boss; if (B && !B.dead && c.mode === 'boss') { const z = g.world.zones[this.zone]; B.lostT = B.los || Math.hypot(B.pos.x - z.center.x, B.pos.z - z.center.z) < z.radius ? 0 : (B.lostT || 0) + dt; if (B.lostT > 5) { B.lostT = 0; B.pos.copy(z.center); B.vel.set(0, 0, 0); g.fx.spawn(z.center, 4); } } for (const e of [...g.enemies.list]) { if (e.dead || e.boss || !e.active || e.state === 'held') continue; /* the last enemies come down from their ledges when out of sight */ if (e.perch) { if (alive > 2 || this.queue.length || (e.perchT = e.los ? 0 : (e.perchT || 0) + dt) < 7) continue; const z = g.world.zones[this.zone], s = z.spawns.slice().sort((a, b) => Math.abs(a.distanceTo(g.player.pos) - 18) - Math.abs(b.distanceTo(g.player.pos) - 18))[0]; if (!s) continue; e.perch = false; e.pos.copy(s); e.vel.set(0, 0, 0); g.fx.spawn(s, 1); continue; } if (march && e.dist > 85) { e.remove(); continue; } if (alive > 3 || this.queue.length || march) continue; e.lostT = e.los ? 0 : (e.lostT || 0) + dt; if (e.lostT > 9) { e.lostT = 0; const s = this.spot(e.type); e.pos.copy(s); e.vel.set(0, 0, 0); g.fx.spawn(s, 1); } } }
+  _secrets() { const g = this.g, L = g.world.secrets || [], p = g.player.pos; for (let i = 0; i < L.length; i++) if (!g.found.has(i) && L[i].containsPoint?.(p)) { g.found.add(i); g.audio.sfx('secretFound'); g.ui.banner('SECRET FOUND', `${g.found.size} OF ${L.length}`, 2.4); } }
   /** State for a restart at the start of a zone. */
   restore(name) { const i = ORDER.indexOf(name), g = this.g; this.done = new Set(ORDER.slice(0, i)); this.clearState(); this.zone = null; for (const [j, z] of ORDER.entries()) { const c = ZONES[z]; if (c.gate) this.gate(c.gate, j < i, true); } for (const t of g.world.totems || []) { t.restore?.(); t.hp = t.maxHp = t.hp0 = TOTEM_HP; } g.combat.resetProps(); }
   update(dt) {
     const g = this.g, P = g.player; if (g.giant) { if (g.giant.dead || g.giant.gone) { g.giant = null; g.ui.boss(null); } else g.ui.boss('SHRINE-BEARER', g.giant.hp / g.giant.maxHp, 1, 1); } if (this.promptT > 0 && (this.promptT -= dt) <= 0) g.ui.prompt(null); if (P.dead) return;
-    if (this.promptT <= 0 && this.prompts.length && (this.promptWait -= dt) <= 0) { const k = this.prompts.shift(); if (k !== 'finish') this.prompt(k, 6); this.promptWait = 5; }
+    if (this.promptT <= 0 && this.prompts.length && (this.promptWait -= dt) <= 0 && !speaking()) { const k = this.prompts.shift(); if (k !== 'finish') this.prompt(k, 6); this.promptWait = 5; }
     const next = ORDER.find((z) => !this.done.has(z)), at = this.active ? ORDER[ORDER.indexOf(this.zone) + 1] : next;
     if (!this.active) { if (next && g.world.zones[next]?.enter.containsPoint(P.pos)) this.start(next); return; }
-    const c = this.cfg, alive = g.enemies.alive; this._rescue(dt, alive);
+    const c = this.cfg, alive = g.enemies.alive; this._rescue(dt, alive); this._secrets();
+    /* at a shut gate: say why */ this.whyT = (this.whyT || 0) - dt; const G = c.gate && g.world.gates[c.gate]; if (G && !G.isOpen && this.whyT <= 0 && G.box.distanceToPoint(P.pos) < 7) { this.whyT = 9; const n = (g.world.totems || []).filter((t) => !t.broken).length; g.ui.banner(c.mode === 'totems' && n ? `${n} TOTEM${n === 1 ? ' HOLDS' : 'S HOLD'} THE GATE` : 'KILL THEM ALL', '', 2); }
     if (this.queue.length) { this.qT -= dt; if (this.qT <= 0 && alive < c.cap) { this.spawnOne(this.queue.shift()); this.qT = this.queue.length > 8 ? rand(0.08, 0.25) : rand(0.25, 0.6); } }
     else if (c.mode === 'hold') { if (alive <= (c.waves[this.wave + 1] ? 3 : 0)) { this.clearT = this.clearT < 0 ? 0.9 : this.clearT - dt; if (this.clearT <= 0) { this.clearT = -1; this.nextWave(); } } }
     else if (c.mode === 'march') {
       this.idleT = alive < 3 ? this.idleT + dt : 0; const moved = P.pos.distanceTo(this.packAt) > 17; if (this.packs.length && alive < c.cap * 0.55 && (moved || this.idleT > 7)) { this.push(this.packs.shift()); this.packAt.copy(P.pos); this.idleT = 0; }
-      if (!this.packs.length && alive === 0 && c.gate) { this.finish(); return; } if (at && g.world.zones[at]?.enter.containsPoint(P.pos) && (!c.gate || g.world.gates[c.gate]?.isOpen)) { this.finish(); this.start(at); return; }
+      if (!this.packs.length && alive <= 1 && c.gate) { this.finish(); return; } if (at && g.world.zones[at]?.enter.containsPoint(P.pos) && (!c.gate || g.world.gates[c.gate]?.isOpen)) { this.finish(); this.start(at); return; }
     } else if (c.mode === 'totems') { if (this.packs && (this.addT -= dt) <= 0 && alive < c.cap * 0.5) { this.addT = rand(5, 9); this.push(this.packs[(Math.random() * this.packs.length) | 0]); } if (!this.packs && alive === 0) this.finish(); }
     else if (g.boss && !g.boss.dead && g.boss.phaseN > 1 && g.boss.addsT <= 0 && alive < 5) { g.boss.addsT = 17; this.push({ thrall: 5 }); }
     if (g.giant && !this.queue.length && alive < 9 && (this.gT = (this.gT ?? 6) - dt) <= 0) { this.gT = 9; this.push({ thrall: 5 }); }

@@ -149,7 +149,7 @@ export class Post {
     if (sunK > 0) { u = this.sky.uniforms; u.t.value = src; u.px.value.set(1 / w, 1 / h); u.uL.value.copy(SUN_DIR).transformDirection(camera.matrixWorldInverse); this.blit(this.sky, this.g0); u = this.ray.uniforms; u.t.value = this.g0.texture; u.sun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5, 1); u.uN.value = q.rays; this.blit(this.ray, this.g); u = this.box.uniforms; u.t.value = this.g.texture; u.px.value.set(1 / this.g.width, 1 / this.g.height); this.blit(this.box, this.g0); }
     if (p.separation > 0) { u = this.sepA.uniforms; u.t.value = src; u.tM.value = T; u.px.value.set(1 / w, 1 / h); this.blit(this.sepA, this.s0); u = this.sepB.uniforms; u.t.value = this.s0.texture; u.px.value.set(1 / this.s0.width, 0); this.blit(this.sepB, this.s1); u.t.value = this.s1.texture; u.px.value.set(0, 1 / this.s0.height); this.blit(this.sepB, this.s0); }
     f.t.value = src; f.tB.value = this.mips[0].texture; f.tR.value = this.g0.texture; f.tA.value = A.texture; f.tM.value = T; f.tS.value = this.s0.texture; f.tH.value = this.mips[3].texture; f.sunK.value = sunK; f.res.value.set(w, h); f.time.value = time;
-    for (const k of ['bloom', 'rays', 'clarity', 'exposure', 'damage', 'radial', 'aberration', 'desat', 'flash', 'lowHealth', 'fade', 'rage', 'warmth', 'separation']) f[k].value = p[k];
+    for (const k of ['bloom', 'rays', 'clarity', 'exposure', 'damage', 'radial', 'aberration', 'desat', 'flash', 'lowHealth', 'fade', 'rage', 'warmth', 'separation']) f[k].value = p[k]; f.exposure.value *= p.bright ?? 1;
     f.shimmer.value = q.shimmer * p.shimmer; this.blit(this.final, null);
   }
 }

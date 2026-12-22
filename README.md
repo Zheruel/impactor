@@ -1,6 +1,6 @@
 # IMPACTOR
 
-A heavy metal first-person shooter for the browser. The kings of Kharn sold their jungle world to Hell to survive the asteroid. You fell with that asteroid and did not die. Now your ship fires you back down. One king is left.
+A heavy metal first-person shooter for the browser. The kings of Orrun sold their jungle world to Hell to survive the asteroid. You fell with that asteroid and did not die. Now your ship fires you back down. One king is left.
 
 **Play:** https://zheruel.github.io/impactor/ (desktop Chrome, Edge or Safari, mouse and keyboard, headphones on)
 

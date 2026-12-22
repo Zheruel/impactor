@@ -158,7 +158,7 @@ for (const [n, a] of [...Object.entries(ALIAS), ...Object.entries(SURFACE).map((
 export const VOICE = {
   t01: [0.25, 2.3683],
   t02: [2.6783, 2.5844],
-  t03: [5.3227, 2.6771],
+  t03: [5.8677, 2.1321],
   t04: [8.0598, 3.9946],
   t05: [12.1143, 4.3857],
   t06: [16.5601, 1.761],

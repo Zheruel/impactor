@@ -1,6 +1,6 @@
 // Words on screen during the opening: one plain line of subtitle, the skip hint, and the order to fire.
 import { text } from '../ui/font.js';
-export const LINES = { t01: 'Impactor. You are needed.', t02: 'Armour sealed. Weapon loaded.', t03: 'Kharn. Its kings sold it to Hell.', t04: 'Four armies hold the surface. One temple commands them.', t05: 'The last king is inside. Kill him, and the pact ends.', t06: 'No ship can land.', t07: 'Main gun is charged. You are the round.', t08: 'Target locked.' };
+export const LINES = { t01: 'Impactor. You are needed.', t02: 'Armour sealed. Weapon loaded.', t03: 'Its kings sold it to Hell.', t04: 'Four armies hold the surface. One temple commands them.', t05: 'The last king is inside. Kill him, and the pact ends.', t06: 'No ship can land.', t07: 'Main gun is charged. You are the round.', t08: 'Target locked.' };
 /** Seconds a line needs when there is no voice. */
 export const estimate = (id) => { const s = LINES[id] || ''; return 0.6 + s.split(/\s+/).length * 0.29 + (s.match(/[.,]/g) || []).length * 0.25; };
 const CSS = `.imp-film{position:fixed;inset:0;z-index:30;pointer-events:none;overflow:hidden;--u:min(100vw / 1280,100vh / 720);user-select:none;color:#e9e6df}

@@ -13,7 +13,7 @@ const quad = () => { const g = new THREE.InstancedBufferGeometry(); g.setAttribu
 const inst = (g, n, a) => g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), 4));
 
 let TEX = null; const loader = new THREE.TextureLoader();
-export async function filmTextures() { if (TEX) return TEX; const out = {}; await Promise.all(['storm', 'front', 'puffs', 'bursts', 'kharn', 'canopy', 'wound', 'leaves', 'rock', 'moss', 'trunk'].map(async (n) => { const pbr = { rock: 'cliff_a', moss: 'moss_a', trunk: 'trunk_a' }[n], t = await loader.loadAsync(`${import.meta.env?.BASE_URL ?? './'}tex/${pbr ? `pbr/${pbr}` : `intro2/${n}`}.webp`); t.colorSpace = n === 'storm' || n === 'puffs' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = pbr ? THREE.RepeatWrapping : n === 'puffs' || n === 'bursts' || n === 'leaves' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping; t.anisotropy = 8; out[n] = t; })); return (TEX = out); }
+export async function filmTextures() { if (TEX) return TEX; const out = {}; await Promise.all(['storm', 'front', 'puffs', 'bursts', 'orrun', 'canopy', 'wound', 'leaves', 'rock', 'moss', 'trunk'].map(async (n) => { const pbr = { rock: 'cliff_a', moss: 'moss_a', trunk: 'trunk_a' }[n], t = await loader.loadAsync(`${import.meta.env?.BASE_URL ?? './'}tex/${pbr ? `pbr/${pbr}` : `intro2/${n}`}.webp`); t.colorSpace = n === 'storm' || n === 'puffs' ? THREE.NoColorSpace : THREE.SRGBColorSpace; t.wrapS = t.wrapT = pbr ? THREE.RepeatWrapping : n === 'puffs' || n === 'bursts' || n === 'leaves' ? THREE.ClampToEdgeWrapping : THREE.MirroredRepeatWrapping; t.anisotropy = 8; out[n] = t; })); return (TEX = out); }
 
 /**
  * Smoke and fire cards. list: [{ p: [x,y,z], s: size, t: start, life, kind, seed, v: [x,y,z] drift }]
