@@ -215,7 +215,7 @@ From [iNaturalist](https://www.inaturalist.org) observations. Changed: cleaned, 
 
 ## Scanned surfaces, props and sky
 
-`public/tex/pbr`, `public/scan`, `public/tex/sky`: [Poly Haven](https://polyhaven.com), CC0. `hide`, `skin`, `flesh`, `bone`, `iron` and `char` were generated for this game with an image model.
+`public/tex/pbr`, `public/scan`, `public/tex/sky`: [Poly Haven](https://polyhaven.com), CC0. `hide`, `skin`, `flesh`, `bone`, `iron` and `char` were generated for this game with an image model. `wood` is [Rough Wood](https://polyhaven.com/a/rough_wood), `trunk` is [Bark Brown 02](https://polyhaven.com/a/bark_brown_02).
 
 ## Intro pictures
 
