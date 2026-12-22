@@ -1,13 +1,12 @@
 // In-game HUD. set(state) runs every frame and writes to the DOM only when a displayed value changes.
 import { text, Num, svgEl } from './font.js';
 import { claw, solid, rock, path } from './geom.js';
-import { ammoGlyph, P, box } from './shapes.js';
+import { P, box } from './shapes.js';
 import { el as h, pic, carved, u } from './art.js';
 import { rng, clamp } from '../core/util.js';
 
 export { h };
 export const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const WEAPONS = { jawbreaker: 'JAWBREAKER', ribcage: 'RIBCAGE', extinction: 'EXTINCTION EVENT' };
 /** Restarts an animation on el. With reduced motion only a short fade is left. */
 const play = (el, frames, o) => { el._a?.cancel(); el._a = el.animate(calm.matches ? [{ opacity: 0.9 }, { opacity: 0 }] : frames, typeof o === 'number' ? { duration: o, easing: 'ease-out' } : o); return el._a; };
 /** Same, for things that stay visible afterwards: skipped with reduced motion. */
@@ -28,12 +27,8 @@ export function gauge(cls, w, ht) {
   return { el: e, fill, set(v) { const q = Math.round(clamp(v) * 400) / 400; if (q === last) return false; const down = q < last; last = q; const t = `scaleX(${q})`; trail.classList.toggle('late', down); fill.style.transform = t; trail.style.transform = t; return true; } };
 }
 
-const CROSS = {
-  jawbreaker: { base: 12, k: 30, arms: [45, 135, 225, 315].map((a) => [a, claw([[0, 0, 0], [5, 0, 3.6], [15, 0, 0]])]), dot: [[[-1.5, 0], [0, -1.5], [1.5, 0], [0, 1.5]]] },
-  ribcage: { base: 10, k: 24, arms: [[0, claw([[-2, -11, 0], [4, -5, 2.6], [5, 0, 3.2], [4, 5, 2.6], [-2, 11, 0]])], [180, claw([[-2, -11, 0], [4, -5, 2.6], [5, 0, 3.2], [4, 5, 2.6], [-2, 11, 0]])], [90, claw([[0, 0, 0], [3, 0, 2.8], [9, 0, 0]])]], dot: [[[-1.4, 0], [0, -1.4], [1.4, 0], [0, 1.4]]] },
-  extinction: { base: 18, k: 22, arms: [90, 210, 330].map((a) => [a, claw([[0, 0, 0], [6, 0, 6.5], [18, 0, 0]])]), dot: solid([claw([[0, -6, 0], [0, 0, 3.4], [0, 6, 0]]), claw([[-6, 0, 0], [0, 0, 3.4], [6, 0, 0]])]) },
-};
-const TIERS = [[2, 'BLOODED'], [5, 'RAVENOUS'], [10, 'CARNAGE'], [18, 'CATACLYSM'], [30, 'MASS EXTINCTION']];
+const CROSS = { gravemaker: { base: 11, k: 26, arms: [0, 90, 180, 270].map((a) => [a, [[0, -1.1], [9, -1.1], [9, 1.1], [0, 1.1]]]), dot: [[[-1.2, 0], [0, -1.2], [1.2, 0], [0, 1.2]]] } };
+const MAG = 6;
 const MULTI = [[2, 'DOUBLE'], [3, 'TRIPLE'], [4, 'HERD BREAKER'], [6, 'DIE-OFF'], [9, 'WIPED OUT'], [14, 'MASS GRAVE']], MULTI_MS = 1300;
 const LOW = 0.3;
 
@@ -61,21 +56,15 @@ export function createHud() {
 
   // ---- bottom left: shield medallion with its charge ring, health, armour, melee charges
   const R = 29, C = 2 * Math.PI * R, ringEl = svgEl('circle', { r: R, class: 'rv', 'stroke-dasharray': C.toFixed(1), transform: 'rotate(-90)' }), shImg = pic('shield', 58, 58), medL = h('med sh', shImg, box('-34 -34 68 68', 68, 68, 'ring', svgEl('circle', { r: R, class: 'rt' }), ringEl));
-  const hp = gauge('hp', 164, 8), ar = gauge('ar', 164, 4), hpN = new Num(3, { size: 25, cls: 'hpn' }), arN = new Num(3, { size: 12, cls: 'arn' }), mel = [0, 1, 2].map(() => box('-3 -2 12 20', 7, 11.7, 'mel', P([claw([[0, 0, 0], [5, 6, 5], [4, 12, 3.6], [-1, 18, 0]])]))), hpFx = h('hpfx'), arB = h('arb', arN.el);
-  const left = h('left', medL, h('vit', h('vrow', hpN.el, arB, h('mels', ...mel)), h('bars', hp.el, ar.el, hpFx)));
-  // ---- bottom right: ammo, weapon, meteor
-  const mRing = svgEl('circle', { r: R, class: 'rv', 'stroke-dasharray': C.toFixed(1), transform: 'rotate(-90)' }), mHot = pic('meteorHot', 58, 58, 'mhot'), mKey = keycap('3', 11), medR = h('med mt', h('mhalo'), pic('meteor', 58, 58), mHot, box('-34 -34 68 68', 68, 68, 'ring', svgEl('circle', { r: R, class: 'rt' }), mRing), mKey); mKey.classList.add('mkey');
-  const amN = new Num(3, { size: 33, align: 'right', cls: 'amn' }), mxN = new Num(4, { size: 12, cls: 'mxn' }), wg = h('wgs'), wgs = {}, shN = new Num(3, { size: 11, cls: 'rsn' }), spN = new Num(3, { size: 11, cls: 'rsn' });
-  for (const id in WEAPONS) wg.append((wgs[id] = pic(id, 92, 41)));
-  const rsA = h('res', ammoGlyph('shells', 13), shN.el), rsB = h('res', ammoGlyph('spikes', 13), spN.el), wname = h('wname'), names = {}; for (const id in WEAPONS) names[id] = text(WEAPONS[id], { size: 12 });
-  const right = h('right', h('arms', wname, h('amrow', wg, amN.el, mxN.el), h('resrow', rsA, rsB)), medR);
-
+  const hp = gauge('hp', 164, 8), ar = gauge('ar', 164, 4), hpN = new Num(3, { size: 25, cls: 'hpn' }), arN = new Num(3, { size: 12, cls: 'arn' }), hpFx = h('hpfx'), arB = h('arb', arN.el);
+  const left = h('left', medL, h('vit', h('vrow', hpN.el, arB), h('bars', hp.el, ar.el, hpFx)));
+  // ---- bottom right: the six shells in the gun
+  const shells = Array.from({ length: MAG }, () => h('shell')), right = h('right', h('mag', ...shells));
   // ---- combo, boss, banner, prompt, subtitles, pickups
-  const cbN = new Num(3, { size: 36, prefix: '×', align: 'right', cls: 'cbn' }), cbW = h('cbw'), combo = h('combo', cbN.el, h('cbl'), cbW), tierEl = TIERS.map(([, t]) => text(t, { size: 12, track: 14 })); let tier = -1;
   const bossName = h('bname'), boss = h('boss', bossName), bars = {};
   for (const [id, art, w, H, W, L] of [['big', 'barBoss', 764, 116, 580, 15], ['giant', 'barGiant', 584, 116, 400, 12]]) { const g = gauge('foe', W, L), n = h('notches'), e = h('bbar ' + id, g.el, n, pic(art, w, H)); e.style.width = u(W); e.style.height = u(L); boss.append(e); bars[id] = { e, g, n, W }; }
   const banner = h('banner'), prompt = h('prompt'), subs = h('subs'), picks = h('picks');
-  el.append(edge, dmgBox, cross, parry, left, right, combo, boss, banner, prompt, subs, picks);
+  el.append(edge, dmgBox, cross, parry, left, right, boss, banner, prompt, subs, picks);
 
   // ---- per-frame state
   const S = { hp: -1, mh: 0, ar: -1, low: null, w: null, am: null, mx: null, sh: null, sp: null, mel: -1, out: null, blk: null, cb: 0, dry: null, ring: -1, mt: -1, full: false };
@@ -83,17 +72,11 @@ export function createHud() {
     const mh = s.maxHealth || 100, hv = Math.max(0, Math.ceil(s.health ?? 0)), av = Math.max(0, Math.ceil(s.armor ?? 0));
     if (hv !== S.hp || mh !== S.mh) { hpN.set(hv); hp.set(hv / mh); if (S.hp >= 0 && hv < S.hp) { bump(hpN.el, 1.22); kick(left, [{ transform: 'translate(-3px,2px)' }, { transform: 'translate(3px,-1px)' }, { transform: 'none' }], 130); } else if (S.hp >= 0 && hv > S.hp + 2) surge('heal'); S.hp = hv; S.mh = mh; const low = hv / mh < LOW; if (low !== S.low) { S.low = low; el.classList.toggle('dying', low); } }
     if (av !== S.ar) { arN.set(av); ar.set(av / (s.maxArmor || 100)); if (S.ar >= 0 && av > S.ar + 2) surge('plate'); if ((av > 0) !== (S.ar > 0)) arB.classList.toggle('off', av <= 0); S.ar = av; }
-    if (s.weapon !== S.w) { if (S.w) wgs[S.w]?.classList.remove('on'); const g = wgs[s.weapon]; if (g) { g.classList.add('on'); if (S.w) kick(g, [{ transform: 'translateX(18%)', opacity: 0 }, { transform: 'none', opacity: 1 }], 160); } if (names[s.weapon]) { wname.replaceChildren(names[s.weapon]); play(wname, [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 1500 }); } if (cur) cur.g.classList.remove('on'); cur = sets[s.weapon] || sets.jawbreaker; cur.g.classList.add('on'); cur.last = -1; rsA.classList.toggle('off', s.weapon === 'jawbreaker'); rsB.classList.toggle('off', s.weapon === 'ribcage'); S.w = s.weapon; S.am = S.mx = S.dry = null; }
-    let am, mx = 0;
-    if (s.weapon === 'extinction') am = Math.floor((s.meteor || 0) * 100 + 0.001), mx = -1; else { am = s.ammo ?? (s.weapon === 'ribcage' ? s.spikes : s.shells) ?? 0; mx = s.maxAmmo || 0; }
-    if (am !== S.am) { amN.set(am); const d = s.weapon === 'extinction' ? 0 : am <= 0 ? 2 : mx && am / mx <= 0.25 ? 1 : 0; if (S.am !== null && am > S.am && mx > 0) bump(amN.el, 1.18); if (d !== S.dry) { S.dry = d; amN.el.classList.toggle('few', d === 1); amN.el.classList.toggle('none', d === 2); } S.am = am; }
-    if (mx !== S.mx) { mxN.set(mx < 0 ? '%' : mx ? '/' + mx : ''); S.mx = mx; }
-    if (s.shells !== S.sh) { shN.set(s.shells ?? 0); S.sh = s.shells; rsA.classList.toggle('zero', !s.shells); } if (s.spikes !== S.sp) { spN.set(s.spikes ?? 0); S.sp = s.spikes; rsB.classList.toggle('zero', !s.spikes); }
-    const m = Math.round(clamp(s.meteor || 0) * 50); if (m !== S.mt) { S.mt = m; mRing.style.strokeDashoffset = (C * (1 - m / 50)).toFixed(1); mHot.style.clipPath = m >= 50 ? 'none' : `inset(${(82 - m * 1.28).toFixed(1)}% 0 0 0)`; const f = m >= 50; if (f !== S.full) { S.full = f; medR.classList.toggle('full', f); if (f) kick(medR, [{ transform: 'scale(1.5)', filter: 'brightness(2.4)' }, { transform: 'scale(1)', filter: 'brightness(1)' }], 420); } }
-    const ml = s.melee | 0; if (ml !== S.mel) { for (let i = 0; i < 3; i++) mel[i].classList.toggle('on', i < ml); S.mel = ml; }
+    if (!cur) { cur = sets.gravemaker; cur.g.classList.add('on'); }
+    if (s.mag !== S.am) { for (let i = 0; i < MAG; i++) shells[i].classList.toggle('on', i < s.mag); if (S.am !== null && s.mag > S.am) kick(shells[s.mag - 1], [{ transform: 'translateY(-60%)', opacity: 0 }, { transform: 'none', opacity: 1 }], 130); right.classList.toggle('few', s.mag <= 1); S.am = s.mag; }
+    if (!!s.finishing !== S.fin) { S.fin = !!s.finishing; el.classList.toggle('fin', S.fin); }
     const rv = Math.round(clamp(s.shield ?? 1) * 48); if (rv !== S.ring) { if (S.ring >= 0 && rv < S.ring - 2) kick(shImg, [{ transform: 'scale(1.16)' }, { transform: 'scale(1)' }], 180); S.ring = rv; ringEl.style.strokeDashoffset = (C * (1 - rv / 48)).toFixed(1); medL.classList.toggle('low', rv <= 14); }
     if (!!s.shieldOut !== S.out) { S.out = !!s.shieldOut; medL.classList.toggle('out', S.out); if (!S.out) spin(300); } if (!!s.blocking !== S.blk) { S.blk = !!s.blocking; medL.classList.toggle('up', S.blk); cross.classList.toggle('blk', S.blk); }
-    const c = s.combo | 0; if (c !== S.cb) { if (c >= 2) { cbN.set(c); let t = 0; while (t < TIERS.length - 1 && c >= TIERS[t + 1][0]) t++; const up = t !== tier; if (up) { tier = t; cbW.replaceChildren(tierEl[t]); combo.dataset.t = t; } if (c > S.cb) bump(cbN.el, up ? 1.5 : 1.22); } if ((c >= 2) !== (S.cb >= 2)) { combo.classList.toggle('on', c >= 2); if (c < 2) tier = -1; } S.cb = c; }
     const gp = cur.base + Math.min(2, Math.max(0, s.spread || 0)) * cur.k, g2 = Math.round(gp * 2) / 2; if (g2 !== cur.last) { cur.last = g2; for (const a of cur.arms) a.e.style.transform = `translate(calc(var(--u)*${(a.x * g2).toFixed(2)}),calc(var(--u)*${(a.y * g2).toFixed(2)})) rotate(${a.a}deg)`; }
   }
   const bump = (e, k = 1.18) => kick(e, [{ transform: `scale(${k})` }, { transform: 'scale(1)' }], 180);

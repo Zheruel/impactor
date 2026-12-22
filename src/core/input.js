@@ -1,5 +1,5 @@
 // Keyboard, mouse (pointer lock) and gamepad, exposed as actions. Edge-triggered presses are buffered briefly so nothing gets eaten.
-const KEY = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'jump', KeyQ: 'throw', KeyE: 'melee', KeyF: 'melee', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', KeyR: 'w3' };
+const KEY = { KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'back', ArrowDown: 'back', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'sprint', ShiftRight: 'sprint', Space: 'jump', KeyQ: 'throw', KeyE: 'melee', KeyF: 'melee', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', KeyR: 'reload' };
 const MOUSE = ['fire', 'throw', 'block'];
 export class Input {
   constructor(canvas) {
@@ -24,7 +24,7 @@ export class Input {
     this.now += Math.min(realNow - (this.last ?? realNow), 0.05); this.last = realNow; const g = navigator.getGamepads?.()[0]; if (!g || !this.enabled) { this.pad.x = this.pad.y = 0; return; }
     const dz = (v) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84); this.pad.x = dz(g.axes[0]); this.pad.y = dz(g.axes[1]);
     const rx = dz(g.axes[2]), ry = dz(g.axes[3]); this.dx += Math.sign(rx) * rx * rx * 1750 * dt; this.dy += Math.sign(ry) * ry * ry * 1150 * dt;
-    const map = [[0, 'jump'], [2, 'melee'], [3, 'next'], [5, 'throw'], [6, 'block'], [7, 'fire'], [10, 'sprint'], [4, 'w3'], [11, 'melee']];
+    const map = [[0, 'jump'], [2, 'reload'], [3, 'melee'], [5, 'throw'], [6, 'block'], [7, 'fire'], [10, 'sprint'], [4, 'melee'], [11, 'melee']];
     for (const [i, a] of map) { const on = !!g.buttons[i]?.pressed; if (on && !this.padDown[i]) { if (a === 'next') this.wheel++; else this._press(a); } if (!on && this.padDown[i]) this.down[a] = false; this.padDown[i] = on; }
   }
 }

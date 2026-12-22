@@ -118,3 +118,10 @@
 /* narrow windows: spoken lines and prompts move above the corners */
 @media (max-aspect-ratio: 142 / 100) { .subs { bottom: calc(var(--u) * 112); } .prompt { bottom: calc(var(--u) * 196); } .dword img { max-width: 96vw; height: auto !important; } }
 @media (prefers-reduced-motion: reduce) { .imp *, .imp *::before, .imp *::after { animation: none !important; transition-duration: .01s !important; transition-delay: 0s !important; } .lg-band { display: none; } }
+
+/* The dark war: one gun, few numbers. */
+.mag { display: flex; gap: calc(var(--u) * 5); padding: 0 calc(var(--u) * 6) calc(var(--u) * 6) 0; }
+.shell { width: calc(var(--u) * 9); height: calc(var(--u) * 30); border-radius: calc(var(--u) * 1.5); background: linear-gradient(90deg, rgb(0 0 0 / .5), rgb(255 255 255 / .1) 40%, rgb(0 0 0 / .5)), linear-gradient(rgb(40 38 36 / .55) 70%, rgb(60 54 46 / .55) 70%); box-shadow: 0 0 0 calc(var(--u) * 1) rgb(0 0 0 / .55); opacity: .5; }
+.shell.on { opacity: .95; background: linear-gradient(90deg, rgb(0 0 0 / .45), rgb(255 255 255 / .28) 35%, rgb(0 0 0 / .5)), linear-gradient(#6d1f18 70%, #a8864e 70%); }
+.right.few .shell.on { filter: brightness(1.5); }
+.hud .cross, .hud .left, .hud .right { transition: opacity .15s; } .hud.fin .cross, .hud.fin .left, .hud.fin .right { opacity: 0; }
