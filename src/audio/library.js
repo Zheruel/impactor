@@ -1,7 +1,7 @@
 // Loads and decodes the recordings in public/audio. Effects and voice load up front, music when it is needed.
 import { BASE, CLICK, SFX, VOICE, MUSIC, LEVELS } from './manifest.js';
 
-const RATE = 44100, ROOT = `${import.meta.env?.BASE_URL ?? '/'}audio/`, SPRITES = ['sfx-fight', 'sfx-beasts', 'sfx-war', 'ambience', 'voice'];
+const RATE = 44100, ROOT = `${import.meta.env?.BASE_URL ?? '/'}audio/`, SPRITES = ['sfx-gun', 'sfx-hits', 'sfx-host', 'voice'], LATE = ['sfx-intro', 'amb-rain', 'amb-thunder', 'amb-jungle']; // LATE: fetched one by one once the game is up
 /** Files the player dropped in public/audio/custom. The list is made by Vite, so a missing file is never requested. */
 let own = []; try { own = Object.keys(import.meta.glob('/public/audio/custom/*.{mp3,m4a,ogg,wav,flac,json}')); } catch { /* running without Vite: built-in tracks only */ }
 const customUrl = (path) => ROOT + path.split('/audio/')[1].split('/').map(encodeURIComponent).join('/');
@@ -37,15 +37,21 @@ function analyse(buf, hint) {
 }
 
 export class Library {
-  constructor() { this.sprites = {}; this.sfx = {}; this.voice = {}; this.tracks = new Map(); this.hints = null; }
+  constructor() { this.sprites = {}; this.sfx = {}; this.voice = {}; this.tracks = new Map(); this.hints = null; this.queue = null; this.asked = new Set(); /** Called after each late file. */ this.onLate = null; }
   /** Effects, voice and the title track. progress(0..1) */
   async load(progress) {
     let done = 0; const step = () => progress?.(++done / (SPRITES.length + 1));
     const first = this.track('title').then(step, step);
-    await Promise.all(SPRITES.map(async (f) => { try { const buf = await fetchAudio(`${ROOT}${f}.m4a`); this.sprites[f] = { buf, z: origin(buf) - BASE }; } catch (e) { console.warn('[audio]', e.message); } step(); })); await first;
-    for (const [n, [f, v, loop]] of Object.entries(SFX)) { const s = this.sprites[f]; if (s) this.sfx[n] = v.map(([at, dur]) => ({ buf: s.buf, at: at + s.z, dur, loop: !!loop })); }
+    await Promise.all(SPRITES.map(async (f) => { try { const buf = await fetchAudio(`${ROOT}${f}.m4a`); this.#add(f, buf); } catch (e) { console.warn('[audio]', e.message); } step(); })); await first;
     const s = this.sprites.voice; if (s) for (const [n, [at, dur]] of Object.entries(VOICE)) this.voice[n] = { buf: s.buf, at: at + s.z, dur }; return this;
   }
+  #add(f, buf) { const s = (this.sprites[f] = { buf, z: origin(buf) - BASE }); for (const [n, [file, v, loop]] of Object.entries(SFX)) if (file === f) this.sfx[n] = v.map(([at, dur]) => ({ buf: s.buf, at: at + s.z, dur, loop: !!loop })); }
+  /** Fetch more effect files in the background, one after the other. Without names: everything the opening and the first zone need. */
+  later(...files) {
+    for (const f of files.length ? files : LATE) { if (this.asked.has(f) || this.sprites[f]) continue; this.asked.add(f); this.queue = (this.queue || Promise.resolve()).then(async () => { try { this.#add(f, await fetchAudio(`${ROOT}${f}.m4a`)); this.onLate?.(f); } catch (e) { this.asked.delete(f); console.warn('[audio]', e.message); } }); } return this.queue || Promise.resolve();
+  }
+  /** Ambience beds are long: keep only the named ones decoded. */
+  keepBeds(beds) { for (const [n, [f]] of Object.entries(SFX)) if (n.startsWith('amb') && this.sprites[f] && !beds.includes(n)) { delete this.sprites[f]; delete this.sfx[n]; this.asked.delete(f); } }
   /** Name of the file behind a slot; `level` rotates through several built-in tracks. */
   id(slot, turn = 0) { return slot !== 'level' ? slot : custom('level') ? 'level' : LEVELS[turn % LEVELS.length]; }
   /** Promise of a decoded, sectioned track. */

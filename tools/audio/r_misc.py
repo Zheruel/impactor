@@ -1,0 +1,75 @@
+from dsp import *; from reg import S; from r_gun import A,on,shot,BACK,NEAR
+from r_hits import *; from r_shield import V,whoosh,leather,bell,chain; from r_beast import B,giant; from r_intro import clunk,big,hallv; from r_shield import st_sub,rat
+def f0(x,o,c=1.6): return fade(x,.001,o,c)
+@S('uiHover','misc',3)
+def f(i): return f0(match(mix((decay(steel(i+1,1.25),.012),0),(decay(nrm(leather(i,1.3,.1)),.02),-9)),[-40,-18,-7,-4,-5,-14])[:int(.07*SR)],.04)
+@S('uiSelect','misc',2)
+def f(i): return f0(match(mix((clunk(i+1,.7),0),(decay(steel(i+2,.6),.07),-3),(thump(i,.7,.12),-2,.004)),[-10,-4,-4,-6,-10,-18])[:int(.5*SR)],.25)
+@S('pickupHealth','misc',3)
+def f(i): return f0(match(mix((decay(V(['Timpani1_Hit_v3_rr1_Sum','Timpani1_Hit_v3_rr2_Sum','Timpani2_Hit_v3_rr1_Sum'][i],.75,1.2),.3),0),(sat(gore(i+3,.62,.5),4),-3),(nrm(lp(splash(i,.7,.4),2500)),-8,.05)),[-12,-3,-4,-9,-14,-24])[:int(.9*SR)],.5)
+@S('pickupArmor','misc',3)
+def f(i): return f0(match(mix((leather(i,.7,.35),-3),(steel(i+1,.62,.6),0,.004),(steel(i+4,.75,.4),-3,.12),(rat(i,.4),-6,.05),(thump(i,.8,.1),-3,.004)),[-14,-6,-4,-5,-7,-15])[:int(.75*SR)],.35)
+@S('pickupAmmo','misc',3)
+def f(i): return f0(match(mix((rat(i,.35),0),(leather(i+1,.9,.25),-4),(decay(steel(i+3,.9),.05),-6,.07),(clunk(i,.8),-6,.13)),[-20,-9,-6,-4,-5,-12])[:int(.45*SR)],.2)
+@S('parryCue','misc',3)
+def f(i):
+    b=V('2705',[2.3,2.45,2.38][i],.9) if 0 else bell(i,1.5,.6); r=nrm(b)[::-1][int(.38*SR):]; return f0(match(mix((r[-int(.16*SR):],-6),(decay(b,.16),0,.15),(decay(steel(i,1.5),.05),-5,.15)),[-40,-24,-9,-3,-4,-13])[:int(.55*SR)],.25)
+@S('waveStart','misc',1,ch=2)
+def f(i):
+    c=mix((B('howl2',1,.5,.42,.9,g=5),0),(B('ele',1,.52,.42,.7,g=5),-3,.06),(B('lionL',0,.46,.38,1.3,g=5),-3,.1),(B('howl',2,.42,.36,.7),-5,.4)); return fade(match(hallv(mix((wide(nrm(c),19,.5),0),(wide(drumhit(0)),-1),(st(giant(1)),-2)),'open',-6),[-9,-3.5,-3.5,-7,-13,-24])[:int(3.6*SR)],0,1.4)
+def drumhit(j): return V(['bdrum_fff_1','bdrum3_fff_1','EthnicLargeMallet_hit_ff_1'][j%3],[.6,.62,.55][j%3],1.4)
+@S('waveClear','misc',1,ch=2)
+def f(i): return fade(match(hallv(mix((wide(drumhit(0)),1),(wide(V('gong_hit_f',.42,3.4)),-3)),'open',-9),[-7,-2.5,-5,-11,-18,-28])[:int(3.4*SR)],0,1.8)
+@S('multiKill','misc',3,ch=2)
+def f(i): return fade(match(hallv(mix((wide(drumhit(i)),1),(wide(crunch(i+2,.42,.5)),-3),(wide(sat(steel(i+5,.4,.8),5)),-7),(wide(decay(V('timpsnare_tenor_fff',.6,1.),.2)),-4)),'open',-12),[-7,-3,-5,-8,-12,-21])[:int(1.3*SR)],0,.7)
+@S('musicDrop','misc',1,ch=2)
+def f(i): b=nrm(shot(*BACK[2],2.2)); return fade(match(hallv(mix((sat(rs(b,.4),12),0),(st(st_sub(0,110)),0),(wide(drumhit(0)),0),(wide(V('gong_hit_fff',.45,3.)),-6)),'nave',-9),[-4.5,-3.5,-6,-9,-13,-21])[:int(3.2*SR)],0,2.)
+@S('musicRise','misc',1,ch=2)
+def f(i):
+    T=2.4; n=int(T*SR); k=np.linspace(0,1,n); c=nrm(V('crash_hit_fff_loose',.8,3.)[:n][::-1]); r=nrm(V('Timpani3_Roll_v5_rr1_Sum',.7,3.4)); r=np.pad(r,(0,max(0,n-len(r))))[:n]; w=nrm(bp(noise(T+.01,5)[:n],300,6000)); c=np.pad(c,(n-len(c),0)) if len(c)<n else c
+    e=lambda p:(k**p).astype(np.float32); return fade(match(mix((wide(r*e(1.5)),0),(wide(c*e(2.)),-3),(wide(w*e(3.)),-6)),[-14,-4,-5,-7,-9,-14]),.05,.01)
+@S('explosion','misc',4)
+def f(i):
+    b=nrm(mono(shot(*BACK[i],2.2))); return fade(match(mix((sat(rs(b,[.46,.41,.5,.44][i]),14),0),(decay(hp(nrm(mono(shot(*NEAR[i],.3))),900),.03),-3),(st_sub(i,105),-2),(rocks(i,.7,.6),-5,.04),(bed(rubble(i,.9,.35),.35,i+3,8,1.3),-9)),[-5.5,-3.5,-5,-7,-10,-17])[:int(2.1*SR)],0,1.2)
+@S('eruption','misc',3)
+def f(i):
+    b=nrm(mono(shot(*BACK[i+2],1.8))); return fade(match(mix((sat(lp(rs(b,.34),2200),12),0),(thump(i,.4,.3),1),(nrm(rs(C('1342',10+i*7,1.6),.55)),-3,.02),(rocks(i+2,.55,.7),-2,.02),(bed(rubble(i+1,.8,.4),.3,i+9,8,1.2),-7)),[-5,-3.5,-5,-7,-11,-19])[:int(2.*SR)],0,1.)
+@S('urnBreak','misc',3)
+def f(i): return f0(match(mix((rocks(i,1.25,.35),0),(crunch(i+3,.9,.25),-4),(thump(i,.8,.1),-3),(bed(rubble(i,1.5,.2),.06,i+4,9,.5),-4)),[-12,-6,-5,-5,-6,-13])[:int(.8*SR)],.4)
+@S('propBreak','misc',3)
+def f(i): return f0(match(mix((bone(i,.8),0),(crunch(i,.7,.35),-1),(thump(i,.7,.1),-1),(bed(bone(i+3,1.1),.07,i+14,6,.45),-6)),[-10,-5,-5,-5,-7,-15])[:int(.8*SR)],.4)
+@S('pillarFall','misc',2)
+def f(i): return fade(match(mix((sat(rocks(i,.42,1.),6),0),(rocks(i+2,.5,.8),-2,.22),(giant(i),1,.42),(st_sub(i,100),-2,.42),(bed(rubble(i,.7,.5),.45,i+21,12,1.4),-4)),[-6,-4,-5,-6,-9,-16])[:int(2.3*SR)],0,1.)
+@S('melee','misc',4)
+def f(i): return f0(match(mix((sat(whoosh(i,.62),3),0),(leather(i,.8,.25),-5),(rat(i,.5),-12)),[-20,-6,-4,-6,-8,-15])[:int(.42*SR)],.2)
+@S('meleeHit','misc',4)
+def f(i): return f0(match(mix((sat(punch(i,.5),5),1),(thump(i,.55,.14),1),(bone(i+2,.6),-3,.006),(steel(i,.6,.3),-7),(gore(i,.7,.4),-6,.01)),[-8,-4,-5,-7,-9,-17])[:int(.6*SR)],.3)
+@S('jump','misc',3)
+def f(i): return f0(match(mix((leather(i,.75,.25),0),(rat(i+1,.45),-3),(nrm(lp(whoosh(i,.7),1500))[:int(.3*SR)],-6)),[-22,-6,-4,-6,-7,-14])[:int(.32*SR)],.15)
+@S('chargeStart','misc',2)
+def f(i): return f0(match(mix((sat(whoosh(i+2,.36),4),0),(thump(i,.5,.2),1),(leather(i+1,.6,.4),-3),(rat(i,.35),-4,.05),(decay(steel(i+2,.4),.1),-6)),[-9,-4,-4,-7,-10,-18])[:int(.8*SR)],.4)
+@S('spit','misc',4)
+def f(i): return f0(match(mix((sat(gore(i+1,.85,.45),6),0),(splash(i,1.1,.3),-2,.03),(nrm(whoosh(i,.8))[:int(.35*SR)],-5,.05),(B('ele',i%2,1.2,.9,.3,g=6)[:int(.4*SR)],-9)),[-16,-5,-4,-5,-8,-16])[:int(.65*SR)],.3)
+@S('projectileFly','misc',1,loop=1)
+def f(i):
+    L=int(1.9*SR); n=np.arange(L)/SR; x=nrm(C('1342',30,2.2))[:L]; w=nrm(bp(noise(1.95,3)[:L],500,4500)); return match(loop(mix((sat(rs(np.concatenate([x,x]),.7)[:L],5),0),(w*(.7+.3*np.sin(2*np.pi*n*11)).astype(np.float32),-6)),.4),[-18,-5,-4,-6,-9,-17])
+@S('leaves','misc',5)
+def f(i):
+    x=nrm(C('1843',[1.1,4.6,8.2,11.5,15.][i],1.6)); y=nrm(hp(rs(C('0855',[2.,6.5,11.,15.5,20.][i],1.6),.8),900,4)); t=np.arange(int(.75*SR))/SR; e=(np.sin(np.pi*np.clip(t/.75,0,1)**.6)**1.5).astype(np.float32); x=hp(rs(x,.85),900,4)[:len(t)]; y=y[:len(t)]
+    return match(sat(mix((nrm(x)*e[:len(x)],0),(nrm(y)*e[:len(y)],-2)),6),[-40,-26,-11,-6,-3,-7])
+@S('waterfall','misc',1,loop=1)
+def f(i):
+    x=nrm(C('0507')); y=rs(np.resize(loop(x[int(2*SR):],1.),int(9*SR)),.72)[:int(9*SR)]; lo=nrm(lp(mono(C('2756',40,6.)),420))[:len(y)]; lo=np.resize(loop(rs(lo,.6),.5),len(y)); return match(loop(mix((y,0),(lo,-1)),1.5),[-9,-4,-4.5,-5,-8,-16])
+@S('lavaFlow','misc',1,loop=1)
+def f(i):
+    from r_amb import lava,bed_; c,ev=lava(6.,7); return match(mono(bed_(6.,c,ev)),[-6,-3.5,-4.5,-8,-13,-21])
+@S('lavaBurn','misc',1,loop=1)
+def f(i): x=level2(nrm(C('1342',50,5.))); return match(loop(mix((sat(rs(x,.75)[:int(4.2*SR)],4),0),(nrm(lp(rs(C('3134',20,3.),.45),700))[:int(4.2*SR)],-5)),1.),[-12,-4,-4,-7,-10,-18])
+def level2(x): e=np.sqrt(uniform_filter1d(x**2,int(.4*SR))+1e-9); return (x*(e/np.median(e))**-.6).astype(np.float32)
+@S('meteorFall','misc',1,ch=2)
+def f(i): T=2.4; w=nrm(C('0153',2,4.,2)); w=bend(w,1.9,.6,1.2)[:int(T*SR)]; k=(np.linspace(0,1,len(w))**1.6)[:,None].astype(np.float32); r=nrm(lp(noise(T,4),140,3))[:len(w)]; return fade(match(mix((w*k,0),(st(r)*k,-3)),[-7,-4,-5,-6,-10,-18]),.05,.05)
+@S('playerDeath','misc',1,ch=2)
+def f(i):
+    v=nrm(on(C('0486')[int(5.2*SR):int(5.82*SR)],.1)); return fade(match(hallv(mix((wide(comp(sat(rs(v,.72),4),-20,3)),0),(wide(thump(1,.4,.3)),2,.75),(wide(rat(2,.3)),-3,.77),(wide(big(4,.35)),-3,.78),(wide(steel(6,.45,1.)),-7,1.1),(wide(drumhit(0)),-1,.75),(wide(V('gong_hit_ff',.36,4.)),-7,.8)),'nave',-9),[-6,-3,-4,-8,-13,-22])[:int(4.4*SR)],0,2.4)
+@S('stagger','misc',3)
+def f(i): return f0(match(mix((punch(i,.42),0),(decay(bell(i,.62,1.),.25),-3,.01),(crunch(i,.5,.4),-3,.01),(thump(i,.45,.2),1)),[-8,-4,-5,-6,-10,-18])[:int(1.*SR)],.6)

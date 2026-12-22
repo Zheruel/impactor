@@ -1,0 +1,8 @@
+import json; from bake import *
+R=''; import reg; m={k:v for k,v in json.load(open(ROOT+'bake/rows.json')).items() if k in reg.R}; v=json.load(open(ROOT+'bake/voice.json')); old=open(R+'src/audio/manifest.js').read(); mus=old[old.index('export const MUSIC'):]
+pre=old[:old.index('export const MUSIC')]; doc=pre.rstrip().splitlines()[-1] if pre.rstrip().endswith('*/') else ''
+j=lambda a: '['+', '.join(f'[{x:g}, {y:g}]' for x,y in ((round(p,4),round(q,4)) for p,q in a))+']'
+fmt=lambda x: repr(round(x,4))
+rows=''.join(f"  {n}: ['{r['f']}', ["+', '.join(f'[{fmt(a)}, {fmt(b)}]' for a,b in r['v'])+']'+(', 1' if r['loop'] else '')+'],\n' for n,r in m.items())
+o='// Generated when the audio files were baked. Offsets and lengths in seconds, sections in bars. Levels and behaviour are in mix.js.\nimport { ALIAS, SURFACE } from \'./mix.js\';\nexport const BASE = 0.25, CLICK = 0.1; // a click at CLICK marks time zero, content starts at BASE\n\n/** name: [file, [[offset, length], …], loops] */\nexport const SFX = {\n'+rows+'};\n// Older names and names that depend on the ground can be looked up here too (SFX.gateOpen); they do not show up in lists.\nfor (const [n, a] of [...Object.entries(ALIAS), ...Object.entries(SURFACE).map(([k, v]) => [k, v + \'Stone\']), [\'hitFlesh\', \'hitFleshLight\'], [\'thunder\', \'thunderFar\']]) Object.defineProperty(SFX, n, { value: SFX[Array.isArray(a) ? a[0] : a] });\n/** Lines of the ship: [offset, length] in voice.m4a. */\nexport const VOICE = {\n'+''.join(f'  {k}: [{fmt(a)}, {fmt(b)}],\n' for k,(a,b) in v.items())+'};\n'+(doc+'\n' if doc else '')+mus
+open(ROOT+'bake/manifest.js','w').write(o); print(len(m),len(o))

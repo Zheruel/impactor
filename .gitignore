@@ -5,3 +5,4 @@ shots
 *.log
 public/audio/custom/*
 !public/audio/custom/README.md
+audio-work/
