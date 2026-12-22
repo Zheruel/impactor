@@ -2,15 +2,16 @@
 import * as THREE from 'three';
 import { createEngine, addLights } from './core/engine.js';
 import { painted } from './render/materials.js';
+import { createSky } from './render/skylight.js';
 const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? parseFloat(q.get(k)) : d);
-const E = createEngine(document.getElementById('c')); E.maxPixelRatio = num('pr', 1); E.adaptive = false; E.resize(); E.vmVisible = false; E.post.p.paint = num('paint', 0.8);
+const E = createEngine(document.getElementById('c')); E.maxPixelRatio = num('pr', 1); E.adaptive = false; E.resize(); E.vmVisible = false; E.post.p.paint = num('paint', 0);
 window.E = E; window.THREE = THREE; const mods = import.meta.glob('./**/*.js');
 (async () => {
-  await E.ready; const lights = addLights(E.scene); E.scene.fog.density = num('fog', 0.006);
+  await E.ready; const lights = addLights(E.scene, { env: E.env }); E.scene.fog.density = num('fog', 0.006); E.scene.add(createSky());
   const m = await mods[`./${q.get('m')}.js`](); const t0 = performance.now(); const fn = m[q.get('f') || 'default']; let args = q.has('a') ? JSON.parse(q.get('a')) : {}; const obj = await fn(args, E); const ms = performance.now() - t0;
   const root = obj.root || obj.mesh || obj; const n = num('n', 1);
   if (root.isObject3D && !root.parent) E.scene.add(root);
-  if (!q.has('nofloor')) { const g = new THREE.Mesh(new THREE.CircleGeometry(60, 48).rotateX(-Math.PI / 2), painted({ tex: 'dirt', color: 0x3a2a26, vertexColors: false, scale: 0.25 })); g.receiveShadow = true; E.scene.add(g); }
+  if (!q.has('nofloor')) { const g = new THREE.Mesh(new THREE.CircleGeometry(60, 48).rotateX(-Math.PI / 2), painted({ tex: 'mud', vertexColors: false, scale: 0.3 })); g.receiveShadow = true; E.scene.add(g); }
   const box = new THREE.Box3().setFromObject(root), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
   const dist = num('dist', Math.max(s.x, s.y, s.z) * 1.35), yaw = num('yaw', 35) * Math.PI / 180, pitch = num('pitch', 10) * Math.PI / 180; const at = q.has('at') ? new THREE.Vector3(...q.get('at').split(',').map(Number)) : c;
   E.camera.fov = num('fov', 45); E.camera.updateProjectionMatrix();

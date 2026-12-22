@@ -30,7 +30,7 @@ export class Post {
   constructor(renderer) {
     this.r = renderer; this.cam = new THREE.Camera(); this.scene = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.quad.frustumCulled = false; this.scene.add(this.quad);
     /** Live controls. Gameplay animates these. */
-    this.p = { paint: 0.5, clarity: 0.7, bloom: 1, rays: 1, exposure: 1.05, damage: 0, radial: 0, aberration: 0.0015, desat: 0, flash: 0, flashColor: new THREE.Color(1, 0.8, 0.5), lowHealth: 0, fade: 0, rage: 0, warmth: 1, ao: 1, separation: 1, shimmer: 1 };
+    this.p = { paint: 0, clarity: 0.35, bloom: 1, rays: 1, exposure: 1.05, damage: 0, radial: 0, aberration: 0.0015, desat: 0, flash: 0, flashColor: new THREE.Color(1, 0.8, 0.5), lowHealth: 0, fade: 0, rage: 0, warmth: 0, ao: 1, separation: 0, shimmer: 1 };
     this.q = { ...QUALITY[3] }; this.level = 3; this.keys = new WeakMap(); this.v = new THREE.Vector3(); this.d = new THREE.Vector3();
     const cam = { tD: U(), uS: U(new THREE.Vector4()), uV: U(new THREE.Vector4()) }; this.camU = cam;
 
@@ -102,27 +102,18 @@ export class Post {
         else if(ab>.0004) col=vec3(texture2D(t,uv+c*ab).r,texture2D(t,uv).g,texture2D(t,uv-c*ab).b); else col=texture2D(t,uv).rgb;
         { vec2 q=1./res; vec3 a=texture2D(t,uv+vec2(q.x,0.)).rgb+texture2D(t,uv-vec2(q.x,0.)).rgb+texture2D(t,uv+vec2(0.,q.y)).rgb+texture2D(t,uv-vec2(0.,q.y)).rgb; vec2 w=q*6.; vec3 b=texture2D(t,uv+w).rgb+texture2D(t,uv-w).rgb+texture2D(t,uv+vec2(w.x,-w.y)).rgb+texture2D(t,uv+vec2(-w.x,w.y)).rgb;
           float l0=dot(col,LUM)+.01, l1=dot(a,LUM)*.25+.01, l2=dot(b,LUM)*.25+.01; float s=pow(clamp(l0/l1,.4,2.5),.75*clarity)*pow(clamp(l0/l2,.35,2.8),.32*clarity); col*=clamp(s,.5,mix(1.28,1.04,smoothstep(10.,30.,G.b)*(1.-G.a))); } // cuts dark lines deeper than it lifts bright ones, so edges never turn into pale outlines
-        col+=texture2D(tB,uv).rgb*bloom*.13; if(sunK>0.) col+=texture2D(tR,vUv).rgb*vec3(1.,.45,.2)*rays*sunK*.017; col*=exposure;
+        col+=texture2D(tB,uv).rgb*bloom*.13; if(sunK>0.) col+=texture2D(tR,vUv).rgb*vec3(.8,.9,1.)*rays*sunK*.017; col*=exposure;
         // Figure and ground: push an enemy and the patch of world behind it apart in value.
         float mob=texture2D(tM,uv).a; mob=mob>=0.?clamp((1.-mob)*1.25,0.,1.):0.;
         { vec4 S=texture2D(tS,vUv); float far=smoothstep(3.,14.,G.b), near=1.-exp(-S.a*mix(4.,9.,far)); if(separation>0.&&near>.02&&G.a<.5){ float bg=S.r/max(S.g,.02), en=S.b/max(S.a,.004); float s=clamp((en-bg)*5.+mix(.75,-.75,smoothstep(.3,.55,bg)),-1.,1.); col*=exp2(separation*s*mix(-.7*near*mix(.3,1.,far), .3+.55*far+.3*warmth, mob)); } }
-        // Play space (both ends of warmth; the moods between have enough light of their own): open up the darks from a few metres out (never the arms, crevices or creatures), so enemies read as shapes in front of it.
-        float hot=smoothstep(.2,1.,warmth), room=smoothstep(2.,8.,G.b)*(1.-.8*smoothstep(38.,75.,G.b))*(1.-G.a)*(1.-.85*mob)*(1.-.75*smoothstep(.3,.6,warmth)*(1.-smoothstep(.86,1.,warmth))); { float d0=dot(col,LUM); col*=1.+mix(.9,1.5,hot)*room/(1.+d0*d0*700.); }
-        col=tone(col); float l=dot(col,LUM);
-        // Contrast: ink blacks with a soft toe, so shapes in the dark stay readable.
-        col=mix(col,col*col*(3.-2.*col),mix(.5,.62,hot)+.3*mob); col*=.55+.45*smoothstep(0.,.045,l);
-        col+=mix(vec3(.005,.009,.006),vec3(.036,.0026,.0022),hot)*room*G.r*G.r*(.45+.55*smoothstep(6.,30.,G.b))*(.5+.5*smoothstep(0.,.02,l))*(1.-smoothstep(.03,.2,l)); l=dot(col,LUM);
-        // Grade. cold = living court: deep green shadows, pale gold light. hell = black and blood; orange survives only where something really burns. Cyan (parry) is left alone.
-        float cy=smoothstep(.02,.22,min(col.g,col.b)-col.r), mx=max(col.r,max(col.g,col.b)); float red=clamp((col.r-max(col.g,col.b))/max(mx,.01),0.,1.), lit=smoothstep(.55,.98,mx);
-        vec3 cold=mix(vec3(l),col,1.05); cold*=mix(vec3(.78,1.03,.86),vec3(1.10,1.03,.84),smoothstep(.03,.5,l)); 
-        vec3 hell=mix(vec3(l),col,1.12); float bl=smoothstep(.22,.6,red)*(1.-lit)*(1.-.85*mob); hell=mix(hell,max(l,dot(hell,LUM))*vec3(1.38,1.,.74),mob*.62*smoothstep(.02,.16,l)*(1.-lit)*smoothstep(.1,.4,red)); // enemies keep their bone and flesh while the world drowns in red
-         hell.g*=1.-.86*bl; hell.b=mix(hell.b,hell.r*.035,bl*.8); hell*=1.-.34*bl; hell*=mix(vec3(1.03,.95,.97),vec3(1.04,1.,.95),smoothstep(.1,.7,l));
-        vec3 gr=max(mix(cold,hell,hot),0.); col=mix(gr,col*1.12,cy);
-        float mid=smoothstep(.015,.2,l)*(1.-.6*l); float cs=n2(vUv*res/3.2)*.5+n2(vUv*res/vec2(1.6,5.))*.5; col*=1.+(cs-.5)*.07*mid; col*=1.+(h(gl_FragCoord.xy+fract(time)*91.)-.5)*.045*mid;
+        // Film response: soft shoulder, slightly crushed cold blacks, muted colour. warmth pushes toward firelight. Cyan (parry) is left alone.
+        col=tone(col*1.15); float l=dot(col,LUM); float cy=smoothstep(.02,.22,min(col.g,col.b)-col.r), red=clamp((col.r-max(col.g,col.b))/max(col.r,.01),0.,1.);
+        vec3 g=mix(vec3(l),col,mix(.74,.95,smoothstep(.25,.7,red))); g=mix(g,g*g*(3.-2.*g),.38); g*=mix(mix(vec3(.88,.98,1.1),vec3(1.06,.96,.9),warmth),mix(vec3(1.02,1.,.97),vec3(1.08,1.,.88),warmth),smoothstep(.02,.45,l)); col=mix(g,col*1.1,cy);
+        float mid=smoothstep(.0,.12,l)*(1.-.75*l); col*=1.+(h(gl_FragCoord.xy+fract(time)*91.)-.5)*.075*mid;
         col=mix(col,vec3(dot(col,vec3(.33)))*vec3(1.1,.95,.9),desat);
-        float vg=smoothstep(.98,.2,length(c*vec2(1.,.85))*1.25); col*=mix(.42,1.,vg);
+        float vg=smoothstep(1.05,.25,length(c*vec2(1.,.85))*1.25); col*=mix(.5,1.,vg);
         float edge=smoothstep(.22,.72,length(c)+ (n2(vUv*vec2(9.,6.)+time*.4)-.5)*.16); float beat=.65+.35*sin(time*5.5);
-        col=mix(col,vec3(.5,.0,.0)*(.4+l),edge*clamp(damage+lowHealth*.7*beat,0.,1.)); col=mix(col,col*vec3(1.35,.8,.55)+vec3(.12,.03,0.)*edge,rage);
+        col=mix(col,vec3(.28,.0,.0)*(.4+l),edge*clamp(damage+lowHealth*.7*beat,0.,1.)); col=mix(col,col*vec3(1.35,.8,.55)+vec3(.12,.03,0.)*edge,rage);
         col=mix(col,flashColor,flash); col*=1.-fade;
         col=mix(12.92*col,1.055*pow(max(col,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,col)); gl_FragColor=vec4(col+(h(gl_FragCoord.xy+7.)-.5)/255.,1.); }`);
   }
