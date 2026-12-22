@@ -7,13 +7,14 @@ import { G } from '../../render/materials.js';
 import { Physics } from '../../game/physics.js';
 import { Nav } from '../../game/nav.js';
 import { BOUNDS } from '../plan.js';
+import { loadFlora } from '../flora/index.js';
 import { createRain } from '../rain.js';
 import { buildKeep } from './index.js';
 import { wallTest } from './dev/wall-test.js';
 const EYE = 1.86;
 export async function createKeepView(args, E) {
   const root = new THREE.Group(); E.scene.add(root); const ctx = createContext(E, root), t0 = performance.now(), times = {}; let mark = t0; const lap = (n) => { times[n] = Math.round(performance.now() - mark); mark = performance.now(); };
-  const keep = await (args.wall ? wallTest : buildKeep)(ctx, () => {}); lap('build'); ctx.batch.finish(); ctx.props.finish(); ctx.fires.finish(); lap('kit'); const collision = ctx.col.build(); keep.bind?.(collision); lap('collision'); times.total = Math.round(performance.now() - t0); Object.assign(times, keep.times);
+  await loadFlora(ctx); const keep = await (args.wall ? wallTest : buildKeep)(ctx, () => {}); lap('build'); await ctx.flora.finish(); ctx.batch.finish(); ctx.props.finish(); ctx.fires.finish(); lap('kit'); const collision = ctx.col.build(); keep.bind?.(collision); lap('collision'); times.total = Math.round(performance.now() - t0); Object.assign(times, keep.times);
   const phys = new Physics(collision); phys.setGates(ctx.gates); const lights = E.scene.children.find((o) => o.isDirectionalLight && o.castShadow), sky = E.scene.children.find((o) => o.isMesh && o.geometry.type === 'SphereGeometry'), rain = createRain(E.scene); lights.shadow.camera.far = 210; lights.shadow.camera.updateProjectionMatrix();
   const hemi = E.scene.children.find((o) => o.isHemisphereLight), all = E.scene.children.filter((o) => o.isDirectionalLight); const cam = E.camera, p = new THREE.Vector3(), fwd = new THREE.Vector3(), sh = new THREE.Vector3(), off = all.map((l) => l.position.clone().sub(l.target.position)); let yaw = 0, pitch = 0, tm = 3;
   const { SUN_DIR } = await import('../../render/materials.js'); const mood = (name) => { const m = MOODS[name]; E.scene.fog.color.setRGB(...m.fog); E.scene.fog.density = m.dens; G.uFogLow.value.set(...m.low); G.uGlowCol.value.setRGB(...m.glow); G.uSunCol.value.setRGB(...m.sun); G.uRain.value = m.wet; lights.intensity = m.key; hemi.intensity = m.hemi; E.scene.environmentIntensity = m.env; if (sky?.material.uniforms) { sky.material.uniforms.uFog.value.copy(E.scene.fog.color); sky.material.uniforms.uDark.value = m.dark; } rain.set(m.rain, E.scene.fog.color); ctx.fires.setDensity(m.dens, E.scene.fog.color); };

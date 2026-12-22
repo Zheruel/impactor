@@ -34,7 +34,7 @@ export function archPts(a0, a1, y, { point = 0.5, n = 16, rise = null } = {}) {
 const holeHalf = (H, h) => { if (h < 0 || h > H.h) return 0; const w = H.w / 2; if (H.kind === 'rect' || h <= H.spring) return w; const r = w * (1 + (H.point ?? 0.5)), rise = Math.sqrt(r * r - (r - w) ** 2), y = ((h - H.spring) / (H.h - H.spring)) * rise; return Math.max(0, Math.sqrt(Math.max(0, r * r - y * y)) - (r - w)); };
 
 export class Mason {
-  constructor(ctx) { this.ctx = ctx; this.bins = new Map(); this.chunks = []; this.paint = null; this.zone = 'ward'; this.occ = null; this.blocks = 0; this.near = 26; }
+  constructor(ctx) { this.ctx = ctx; this.bins = new Map(); this.chunks = []; this.paint = null; this.zone = 'ward'; this.occ = null; this.blocks = 0; this.near = 26; this.nooks = []; }
   buf(mat, x, z, lod) { const k = `${this.zone}|${mat}|${Math.floor(x / CELL)},${Math.floor(z / CELL)}|${lod}`; let b = this.bins.get(k); if (!b) { this.bins.set(k, (b = new Buf())); b.zone = this.zone; b.mat = mat; b.lod = lod; b.key = k.slice(0, -2); } return b; }
 
   /** One stone face on a map, between u0..u1 and v0..v1. */
@@ -85,6 +85,52 @@ export class Mason {
     return this;
   }
   quadOcc(map, u0, u1, v0, v1, d) { const a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0], e = [0, 0, 0]; map(u0, v0, -d, a); map(u1, v0, -d, b); map(u1, v1, -d, c); map(u0, v1, -d, e); this.occ.quad(a, b, c, e); }
+  /**
+   * Cyclopean facing: big fitted stones of 1.5 to 5 m with stepped, slanted joints. No courses. Same maps, holes, top and gone as wall().
+   * The surface is a grid of small cells (u x v metres) shared out between stones: rectangles of random size first, then leftovers and corners are given to a neighbour, which makes the notches; the grid itself is bent, which makes the slants.
+   * It is watertight, so nothing is needed behind it. size: [min cells wide, max wide, max high]. deep: joint depth. edge: width of the worn edge. moss: green in the joints 0..1.
+   */
+  mega(map, len, height, o = {}) {
+    const r = rng(o.seed ?? Math.round(len * 31 + height * 7 + 1)), nu = Math.max(1, Math.round(len / (o.u ?? 1))), nv = Math.max(1, Math.round(height / (o.v ?? 0.85))), du = len / nu, dv = height / nv, own = new Int32Array(nu * nv).fill(-1), top = typeof o.top === 'function' ? o.top : null, holes = o.holes || [], sd = r() * 60;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const u = (i + 0.5) * du, v = (j + 0.5) * dv; if ((top && v > top(u)) || holes.some((H) => Math.abs(H.u - u) < H.w / 2 && v > (H.v0 ?? 0) && v < (H.v0 ?? 0) + H.h) || (o.gone && o.gone(u, v, r))) own[i + nu * j] = -2; }
+    const [w0, w1, h1] = o.size ?? [2, 5, 3], S = []; const free = (i, j) => i < nu && j < nv && own[i + nu * j] === -1;
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { if (!free(i, j)) continue; const W = r.int ? r.int(w0, w1) : w0 + Math.floor(r() * (w1 - w0 + 1)), H = 1 + Math.floor(Math.pow(r(), 0.7) * h1); let w = 1; while (w < W && free(i + w, j)) w++; if (free(i + w, j) && !free(i + w + 1, j) && w < w1) w++; let h = 1; for (; h < H; h++) { let ok = true; for (let k = 0; k < w && ok; k++) ok = free(i + k, j + h); if (!ok) break; } const id = S.length; for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) own[i + a + nu * (j + b)] = id; S.push({ n: w * h }); }
+    const NB = [[1, 0], [-1, 0], [0, 1], [0, -1]], at = (i, j) => (i < 0 || j < 0 || i >= nu || j >= nv ? -3 : own[i + nu * j]);
+    const count = (i, j, id) => { let c = 0; for (const [a, b] of NB) if (at(i + a, j + b) === id) c++; return c; };
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const id = own[i + nu * j]; if (id < 0) continue; const small = S[id].n <= 2, corner = !small && S[id].n > 3 && count(i, j, id) === 2 && r() < (o.notch ?? 0.16); if (!small && !corner) continue; if (corner && !((at(i - 1, j) === id) !== (at(i + 1, j) === id) && (at(i, j - 1) === id) !== (at(i, j + 1) === id))) continue; const k0 = (r() * 4) | 0; for (let q = 0; q < 4; q++) { const [a, b] = NB[(k0 + q) % 4], n = at(i + a, j + b); if (n < 0 || n === id || S[n].n > 13) continue; own[i + nu * j] = n; S[n].n++; S[id].n--; break; } }
+    // bent grid
+    const vu = new Float32Array((nu + 1) * (nv + 1)), vv = new Float32Array((nu + 1) * (nv + 1)), jt = o.jitter ?? 1; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const q = i + (nu + 1) * j; vu[q] = i * du + (i && i < nu ? du * jt * (0.34 * noise3(i * 0.55 + sd, j * 0.9, 1) + 0.12 * (r() - 0.5)) : 0); vv[q] = j * dv + (j && j < nv ? dv * jt * (0.34 * noise3(i * 0.62, j * 0.7 + sd, 5) + 0.14 * (r() - 0.5)) : 0); }
+    const cells = S.map(() => []); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const id = own[i + nu * j]; if (id >= 0) cells[id].push(i, j); }
+    const deep = o.deep ?? 0.16, edge = o.edge ?? 0.1, puff = o.puff ?? 0.05, rough = o.rough ?? 0.035, mossK = o.moss ?? 0.8, out = o.out ?? 0.07, tilt = o.tilt ?? 0.035, base = o.mat ?? 'stone', LW = nu * 3 + 1, stamp = this.stamp && this.stamp.length >= LW * (nv * 3 + 1) ? this.stamp : (this.stamp = new Int32Array(LW * (nv * 3 + 1))), mark = this.mark && this.mark.length >= stamp.length ? this.mark : (this.mark = new Int32Array(stamp.length)); this.gen ||= 1;
+    for (let id = 0; id < S.length; id++) {
+      const C = cells[id]; if (!C.length) continue; let cu = 0, cv = 0; for (let q = 0; q < C.length; q += 2) { cu += C[q] + 0.5; cv += C[q + 1] + 0.5; } cu *= (du * 2) / C.length; cv *= (dv * 2) / C.length; map(cu, cv, 0, P); const cx = P[0], cz = P[2]; this.blocks++;
+      const lift = out * (r() * 2 - 1) + (o.lift ?? 0) + (r() < 0.05 ? -0.12 : 0), tu = (r() - 0.5) * tilt, tv = (r() - 0.5) * tilt, seed = r() * 90, off = (r() * 255) | 0, tone = (o.tone ?? 0.62) * (0.8 + 0.4 * r()) * (r() < 0.07 ? 0.7 : 1), warm = (r() - 0.5) * 0.1, cr = tone * (1 + warm), cb = tone * (1 - warm), reg = noise3(cu * 0.1 + sd, cv * 0.14, sd), mat = o.mix !== 0 && r() < (o.mix ?? 0.06) + 0.6 * smoothstep(0.25, 0.45, reg) ? MIX[base] || base : base, flatOnly = o.lod0 || (o.hiTop !== undefined && cv > o.hiTop);
+      for (const lod of flatOnly ? FLAT : BOTH) {
+        const hi = lod === 0, B = this.buf(mat, cx, cz, lod), nc = C.length / 2; B.room(nc * (hi ? 16 : 8), nc * (hi ? 54 : 12)); const g = ++this.gen, first = B.n; let i0 = B.i;
+        const vert = (i, j, s, t, dark) => { // s, t: 0..3 along the cell
+          const k = (i * 3 + s) + LW * (j * 3 + t); if (hi && mark[k] === g) return stamp[k];
+          const L = at(i - 1, j) !== id, R = at(i + 1, j) !== id, D = at(i, j - 1) !== id, U = at(i, j + 1) !== id, a = i + (nu + 1) * j, b = a + nu + 1, wob = hi ? 1 + 0.7 * noise3(i * 1.7 + s * 0.6 + seed, j * 1.7 + t * 0.6, seed) : 1, eu = (edge * wob) / du, ev = (edge * wob) / dv; let fs = s / 3, ft = t / 3;
+          if (hi) { if (s === 1) fs = L ? eu : 0.33; else if (s === 2) fs = R ? 1 - eu : 0.67; if (t === 1) ft = D ? ev : 0.33; else if (t === 2) ft = U ? 1 - ev : 0.67; } else if (!dark) { if (s === 0 && L) fs = eu * 0.5; else if (s === 3 && R) fs = 1 - eu * 0.5; if (t === 0 && D) ft = ev * 0.5; else if (t === 3 && U) ft = 1 - ev * 0.5; }
+          const u = (vu[a] * (1 - fs) + vu[a + 1] * fs) * (1 - ft) + (vu[b] * (1 - fs) + vu[b + 1] * fs) * ft, v = (vv[a] * (1 - fs) + vv[a + 1] * fs) * (1 - ft) + (vv[b] * (1 - fs) + vv[b + 1] * fs) * ft;
+          // how far from the outline of this stone: 0 on the joint, 1 on the shoulder, 2 inside
+          let e = 2; if (hi) { const el = L ? (s < 2 ? s : 2) : 2, er = R ? (s > 1 ? 3 - s : 2) : 2, ed = D ? (t < 2 ? t : 2) : 2, eU = U ? (t > 1 ? 3 - t : 2) : 2; e = Math.min(el, er, ed, eU); if (e === 1 && Math.min(el, er) === 1 && Math.min(ed, eU) === 1) e = 0.55; const sx = s === 0 ? -1 : s === 3 ? 1 : 0, ty = t === 0 ? -1 : t === 3 ? 1 : 0; if (e === 2 && sx && ty && at(i + sx, j + ty) !== id) e = 0; } else if (dark) e = 0;
+          let d = lift + tu * (u - cu) + tv * (v - cv), q = 1; if (e === 0) { d = -deep; q = 0.3; } else if (e < 1.5) { d -= e < 0.9 ? 0.055 : 0.018; q = e < 0.9 ? 0.72 : 0.92; } else d += puff; if (hi && e > 0) d += noise3(u * 1.1 + seed, v * 1.1, seed) * rough * 1.6 + noise3(u * 3.1 + seed, v * 3.1, seed) * rough;
+          if (o.relief) d += o.relief(u, v) * (e === 0 ? 0.6 : 1);
+          map(u, v, d, P); T[0] = cr; T[1] = tone; T[2] = cb; const X = P[0], Y = P[1], Z = P[2]; map(u, v, d + 1, P); const nx = P[0] - X, ny = P[1] - Y, nz = P[2] - Z, ln = Math.hypot(nx, ny, nz) || 1; if (this.paint) this.paint(X, Y, Z, ny / ln, T);
+          if (mossK) { const g2 = mossK * smoothstep(-0.12, 0.3, noise3(X * 0.21 + 9, Y * 0.21, Z * 0.21) + (e < 1 ? 0.24 : e < 1.5 ? 0.12 : -0.05)); if (g2 > 0) { const w = g2 * (e < 1.5 ? 0.95 : 0.55), G = 0.3 * T[0] + 0.55 * T[1] + 0.15 * T[2]; T[0] += (G * 0.62 - T[0]) * w; T[1] += (G * 0.98 - T[1]) * w; T[2] += (G * 0.3 - T[2]) * w; if (e === 0) q += 0.25 * g2; } }
+          const n = B.v(X, Y, Z, nx / ln, ny / ln, nz / ln, T[0] * q, T[1] * q, T[2] * q, off); if (hi) { mark[k] = g; stamp[k] = n; } return n; };
+        const flip = o.flip;
+        for (let c = 0; c < C.length; c += 2) { const i = C[c], j = C[c + 1]; if (hi) for (let t = 0; t < 3; t++) for (let s = 0; s < 3; s++) { const a = vert(i, j, s, t), b = vert(i, j, s + 1, t), cc = vert(i, j, s + 1, t + 1), d = vert(i, j, s, t + 1); if (flip) { B.t(a, cc, b); B.t(a, d, cc); } else if ((s + t) & 1) { B.t(a, b, d); B.t(b, cc, d); } else { B.t(a, b, cc); B.t(a, cc, d); } } else for (const dark of at(i - 1, j) !== id || at(i + 1, j) !== id || at(i, j - 1) !== id || at(i, j + 1) !== id ? [true, false] : [false]) { const a = vert(i, j, 0, 0, dark), b = vert(i, j, 3, 0, dark), cc = vert(i, j, 3, 3, dark), d = vert(i, j, 0, 3, dark); if (flip) { B.t(a, cc, b); B.t(a, d, cc); } else { B.t(a, b, cc); B.t(a, cc, d); } } }
+        if (hi) { // smooth normals inside one stone, sharp between stones
+          const n = B.n - first, N = this.nrm && this.nrm.length >= n * 3 ? this.nrm : (this.nrm = new Float32Array(Math.max(4096, n * 3))); N.fill(0, 0, n * 3); const p = B.p, ix = B.idx; for (let q = i0; q < B.i; q += 3) { const a = ix[q] * 3, b = ix[q + 1] * 3, c = ix[q + 2] * 3, ax = p[b] - p[a], ay = p[b + 1] - p[a + 1], az = p[b + 2] - p[a + 2], bx = p[c] - p[a], by = p[c + 1] - p[a + 1], bz = p[c + 2] - p[a + 2], X = ay * bz - az * by, Y = az * bx - ax * bz, Z = ax * by - ay * bx; for (const w of [a, b, c]) { const k = w - first * 3; N[k] += X; N[k + 1] += Y; N[k + 2] += Z; } }
+          for (let q = 0; q < n; q++) { const l = Math.hypot(N[q * 3], N[q * 3 + 1], N[q * 3 + 2]) || 1, k = (first + q) * 4; B.nr[k] = (N[q * 3] / l) * 127; B.nr[k + 1] = (N[q * 3 + 1] / l) * 127; B.nr[k + 2] = (N[q * 3 + 2] / l) * 127; }
+        }
+      }
+      if (o.occ && this.occ) for (let c = 0; c < C.length; c += 2) this.quadOcc(map, C[c] * du, (C[c] + 1) * du, C[c + 1] * dv, (C[c + 1] + 1) * dv, o.occDepth ?? 0.05);
+      if (this.nooks && !o.noNook && r() < 0.5) { const q = ((r() * C.length) / 2) | 0, i = C[q * 2], j = C[q * 2 + 1], a = i + (nu + 1) * j; map(vu[a], vv[a], -deep * 0.5, P); const x = P[0], y = P[1], z = P[2]; map(vu[a], vv[a], 1, P); this.nooks.push([x, y, z, P[0] - x, P[1] - y, P[2] - z, this.zone]); }
+    }
+    return this;
+  }
   /** Dark mortar behind the joints. */
   back(map, u0, u1, v0, v1, o) { const n = o.curve ? Math.max(1, Math.round((u1 - u0) / o.curve)) : 1, d = -(o.deep ?? 0.13) + 0.02; map((u0 + u1) / 2, (v0 + v1) / 2, d, P); const cx = P[0], cz = P[2]; for (const lod of o.lod0 || (o.hiTop !== undefined && v0 > o.hiTop) ? FLAT : BOTH) { const B = this.buf(o.mat ?? 'stone', cx, cz, lod); B.room((n + 1) * 2, n * 6); const s = B.n; for (let i = 0; i <= n; i++) for (const v of [v0, v1]) { const u = u0 + ((u1 - u0) * i) / n; map(u, v, d, P); const x = P[0], y = P[1], z = P[2]; map(u, v, d + 1, P); B.v(x, y, z, P[0] - x, P[1] - y, P[2] - z, 0.085, 0.08, 0.072, 7); } for (let i = 0; i < n; i++) { const q = s + i * 2; B.t(q, q + 2, q + 3); B.t(q, q + 3, q + 1); } } }
 

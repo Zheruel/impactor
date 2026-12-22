@@ -1,9 +1,9 @@
-// Bakes public/tex/keep/light.bin for the keep. One browser, one page (about 4 minutes).  Run after the geometry or the lamps change: node src/world2/keep/dev/bake.mjs [rays=48] [bounces=3]
+// Bakes public/tex/keep/light.bin for the keep. Two browsers at most (about 2 minutes).  Run after the geometry or the lamps change: node src/world2/keep/dev/bake.mjs [rays=48] [bounces=3] [browsers=2]
 import { base } from '../../../../tools/serve.mjs';
 import { chromium } from 'playwright-core';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-const rays = +(process.argv[2] || 48), bounces = +(process.argv[3] || 3), url = await base(), J = 1, S = 10, t0 = Date.now();
+const rays = +(process.argv[2] || 48), bounces = +(process.argv[3] || 3), url = await base(), J = +(process.argv[4] || 2), S = 10, t0 = Date.now();
 const pages = await Promise.all(Array.from({ length: J }, async () => { const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 64, height: 36 } }); p.on('pageerror', (e) => console.log(String(e))); await p.goto(`${url}/viewer.html?m=world2/keep/test&f=createKeepView&nofloor&a=${encodeURIComponent('{"bake":1}')}`, { timeout: 120000 }); await p.waitForFunction('window.READY === true', null, { timeout: 120000 }); const VOL = await p.evaluate(async () => { const m = await import('/src/world2/keep/dev/bake-page.js'), l = await import('/src/world2/keep/light.js'); window.BM = m; await m.prepare(E.keep); E.render = () => {}; return { ...l.VOL, tris: BK.tris }; }); return { b, p, VOL }; }));
 const { nx, ny, nz, cold, warm, tris } = pages[0].VOL, n = nx * ny * nz; console.log('grid', nx, ny, nz, n, 'tris', tris, 'pages', J);
 let prev = null; const slabs = []; const per = 5; for (let k = 0; k < nz; k += per) slabs.push([k, Math.min(nz, k + per)]);

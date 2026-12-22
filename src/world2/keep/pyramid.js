@@ -1,0 +1,78 @@
+// The stepped pyramid over the hall, seen from outside: five battered tiers, the great stair, the horned shrine, the collapsed back, the jungle banks around it.
+import * as THREE from 'three';
+import { floorMap, mat4 } from './temple.js';
+import { southY } from '../plan.js';
+import { noise3, fbm3, smoothstep, lerp, clamp, rng } from '../../core/util.js';
+import { makePaint } from './paint.js';
+/** [half width, front z, rear z, base y, top y] */
+export const TIERS = [[40, -430.6, -511, 0, 13], [33.5, -436.5, -481.5, 13, 26], [27, -442.5, -481.5, 26, 39], [20.5, -448, -478, 39, 51], [14, -453.5, -474, 51, 62]];
+export const SHRINE = { hw: 8.5, z0: -457, z1: -466, y0: 62, y1: 74 };
+/** Burning clearings in the jungle beyond the banks: x, z, radius. */
+const WOUNDS = [[112, -430, 15], [96, -492, 12], [150, -395, 18], [142, -470, 13], [-108, -470, 14], [-140, -410, 16]];
+/** Ground outside the playable floors: jungle banks beside the forecourt, a chasm under the terraces. */
+export function bankY(x, z) {
+  const ax = Math.abs(x), n = noise3(x * 0.09, 6, z * 0.09), far = Math.hypot(Math.max(0, ax - 80), Math.max(0, -690 - z)); let y = -5 - 30 * smoothstep(0, 130, far) * smoothstep(-470, -600, z) + 11 * fbm3(x * 0.021, 4, z * 0.021, 4) * smoothstep(10, 60, far) + 1.6 * n;
+  const bank = smoothstep(61.8, 65.5, ax) * smoothstep(-468, -436, z); y = lerp(y, 8.6 + 0.9 * n + (4 + 9 * fbm3(x * 0.017, 9, z * 0.017, 3)) * smoothstep(84, 130, ax), bank);
+  const chasm = smoothstep(-561, -570, z) * smoothstep(-606, -590, z) * smoothstep(80, 48, ax) + 0.6 * smoothstep(-556, -585, z) * smoothstep(45, 74, ax); y = lerp(y, -44, clamp(chasm)); if (z < -509 && z > -562 && ax < 60) y = Math.min(y, -10); if (z < -596) y = Math.min(y, lerp(y, -20, smoothstep(-596, -606, z)));
+  if (z > -434 && ax < 61.8) y = Math.min(y, -3); if (z > -512 && z <= -434 && ax < 62) y = Math.min(y, -3); return lerp(southY(x, -350, false) - 0.3, y, smoothstep(-350, -366, z));
+}
+/** Top of the collapsed back of the pyramid. */
+const slump = (x, z) => lerp(46, 13, smoothstep(-472, -511, z)) * (1 - 0.35 * smoothstep(20, 34, Math.abs(x))) + 2.2 * noise3(x * 0.16, 3, z * 0.16) + 1.1 * noise3(x * 0.5, 8, z * 0.5) - 5 * smoothstep(17, 9, Math.abs(x));
+export async function buildPyramid(B, ctx) {
+  const { M, F } = B, r = rng(505); B.zone('crag'); M.paint = null;
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) { const x0 = -210 + i * 60, z0 = -350 - j * 72; M.sheet('crag', 15, 18, (a, b, o) => { o[0] = x0 + a * 60; o[2] = z0 - b * 72; o[1] = bankY(o[0], o[2]); }, (x, y, z, c, nx, ny) => { const g = smoothstep(0.55, 0.85, ny) * smoothstep(-12, 0, y), k = 0.5 + 0.2 * noise3(x * 0.05, y * 0.05, z * 0.05); c[0] = k * (1 - 0.68 * g); c[1] = k * (1 - 0.3 * g); c[2] = k * (1 - 0.82 * g); }, { far: 1 }); }
+  // canopy of the jungle beyond, down to the horizon: one lumpy sheet, burning in places
+  const wound = (x, z) => WOUNDS.reduce((m, [a, b, q]) => Math.max(m, smoothstep(q, q * 0.35, Math.hypot(x - a, (z - b) * 1.4) + 5 * noise3(x * 0.12, 1, z * 0.12))), 0), crowns = (x, z) => { let m = 0; const S = 13, i0 = Math.floor(x / S), j0 = Math.floor(z / S); for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) { const h = Math.abs(Math.sin(i * 127.1 + j * 311.7) * 43758.5) % 1, k = Math.abs(Math.sin(i * 269.5 + j * 183.3) * 43758.5) % 1, d = Math.hypot(x - (i + 0.2 + 0.6 * h) * S, z - (j + 0.2 + 0.6 * k) * S) / (7 + 4 * h); m = Math.max(m, Math.sqrt(Math.max(0, 1 - d * d)) * (7 + 8 * k)); } return m; };
+  for (const s of [-1, 1]) for (let j = 0; j < 5; j++) for (let i = 0; i < 2; i++) { const xa = 78 + i * 66, zb = -350 - j * 62; M.sheet('canopy', 34, 32, (a, b, o) => { const x = s * (s > 0 ? xa + a * 66 : xa + (1 - a) * 66), z = zb - b * 62, w = wound(x, z), e = smoothstep(78, 90, Math.abs(x)); o[0] = x; o[2] = z; o[1] = bankY(x, z) - 3 + e * (1 - w) * (3 + crowns(x, z) + 2.2 * noise3(x * 0.55, 2, z * 0.55) + 1.5 * noise3(x * 1.1, 4, z * 1.1)); }, (x, y, z, c, nx, ny) => { const w = wound(x, z), k = (0.25 + 0.55 * smoothstep(0.2, 0.9, ny)) * (0.8 + 0.5 * noise3(x * 0.35, 3, z * 0.35)) * (1 - 0.8 * w); c[0] = k * 0.55; c[1] = k; c[2] = k * 0.34; }, { far: 1 }); }
+  for (const [x, z, q] of WOUNDS) { const y = bankY(x, z); B.magma([[x - q * 0.7, y - 1.6, z + q * 0.2], [x - q * 0.2, y - 1.4, z - q * 0.12], [x + q * 0.25, y - 1.4, z + q * 0.15], [x + q * 0.7, y - 1.6, z - q * 0.1]], q * 0.4, 1, { light: false }); ctx.fires.glow(x, y + 3, z, q * 1.1, 0.7); ctx.fires.smoke(x, y + 2, z, { height: 46, width: 5 }); }
+  B.occ.heightfield((x, z) => bankY(x, z) - 0.6, -120, 120, -690, -350, 12);
+
+  // ---- tiers
+  B.zone('hallx'); M.paint = makePaint({ floor: () => 0, moss: 1.3, streak: 1.5 }); const T = { mat: 'stoneM', lod0: 1, size: [2, 6, 4], u: 1.45, v: 1.2, lean: 0.2, out: 0.1, solid: false };
+  const worn = (k, L) => (u) => 13 - 0.35 - 0.7 * Math.max(0, noise3(u * 0.13, k, 2)) - 2.2 * smoothstep(0.5, 0.7, noise3(u * 0.07 + 5, k * 3, 1)) + (k === 3 ? -1 : k === 4 ? -2 : 0) * 1;
+  TIERS.forEach(([w, zf, zr, y0, y1], k) => {
+    const h = y1 - y0, dn = y0 ? 0 : 1.2, top = (u) => worn(k)(u) - (13 - h) * (k === 3 || k === 4 ? 0 : 1);
+    if (!k) { B.mw(-w, zf, w, zf, 0, h, { ...T, lean: 0.09, lod0: 0, hiTop: 7, size: [2, 5, 4], u: 1.2, v: 1, top, holes: [{ u: w, w: 10.4, h: 10.2 }] }); } else B.mw(-w, zf, w, zf, y0, y1, { ...T, top });
+    const side = { ...T, top, down: dn, lean: k ? 0.2 : 0.09 }; B.mw(-w, zr, -w, zf, y0, y1, side); B.mw(w, zf, w, zr, y0, y1, side);
+    // paved ledge behind the edge, half buried in soil
+    const nx = TIERS[k + 1] ?? [SHRINE.hw, SHRINE.z0]; for (const [x0, x1, z0, z1] of [[-w + 1, w - 1, nx[1] - 1, zf - 0.9], [-w + 1, -nx[0] + 1, zr, nx[1]], [nx[0] - 1, w - 1, zr, nx[1]]]) M.sheet('crag', Math.max(2, Math.round((x1 - x0) / 5)), Math.max(2, Math.round((z1 - z0) / 5)), (a, b, o) => { o[0] = lerp(x0, x1, a); o[2] = lerp(z1, z0, b); o[1] = y1 - 0.9 + 0.5 * noise3(o[0] * 0.3, k, o[2] * 0.3); }, (x, y, z, c) => { const q = 0.42 + 0.2 * noise3(x * 0.3, 2, z * 0.3); c[0] = q * 0.7; c[1] = q; c[2] = q * 0.5; }, { far: 1 });
+  });
+  // front wall of the hall is 3.4 m thick; what lies above and beside the nave only blocks light
+  for (const s of [-1, 1]) { B.solid(s * 5.2, s * 40, -3, 12.4, -434, -430.8); B.solid(s * 35, s * 39.6, -3, 12.4, -511, -434); B.occ.block(s * 24.5, 12.2, -472.5, 31, 0.5, 77); B.occ.block(s * 21.4, 13, -459, 23.6, 12.4, 44.4); B.occ.block(s * 21.4, 13, -489, 23.6, 13, 15); B.occ.block(s * 21, 13, -503.5, 22, 5, 14); }
+  B.solid(-5.2, 5.2, 9.6, 23, -434, -430.8); B.occ.block(0, 23.4, -459.5, 66, 2.4, 44); B.occ.block(0, 26, -462, 53, 12.6, 38); B.occ.block(0, 39, -463, 40, 11.6, 30); B.occ.block(0, 51, -464, 27, 10.6, 20); B.occ.block(0, 62, -461.5, 16, 10, 9);
+  B.col.block(0, 13, -459.5, 66, 12.5, 44); B.col.block(0, 26, -462, 53, 12.6, 38); B.col.block(0, 39, -463, 40, 11.6, 30); B.col.block(0, 51, -464, 27, 10.6, 20);
+  await ctx.tick();
+  // ---- the great stair and its two ramps
+  { const a = [13, -431.4], b = [62, -457.4], n = 66, len = Math.hypot(b[0] - a[0], b[1] - a[1]), sl = Math.atan2(b[0] - a[0], a[1] - b[1]); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, y = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); if (noise3(i * 0.7, 3, 1) > 0.5) continue; for (const s of [-1, 1]) M.box(mat4(s * 2.15 + r.range(-0.08, 0.08), y, z - 0.5, 0, 0, r.range(-0.012, 0.012)), 4.25, 0.78, 1.7, { mat: 'stoneM', lod0: 1, chips: 0.2 }); }
+    for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const t = (i + 0.5) / 20, m = mat4(s * 5.25, lerp(a[0], b[0], t) + 0.5, lerp(a[1], b[1], t), sl, 0, 0); M.box(m, 1.9 + r.range(-0.1, 0.15), 2.6, len / 20 - 0.05, { mat: 'stoneM', lod0: 1, chips: 0.35, chip: 1.6 }); }
+    B.magma([[1.2, 63.4, -457.8], [0.9, 48, -449.2], [1.6, 36, -442.8], [0.4, 27, -438]], 1.3, 1, { light: false }); }
+  // ---- shrine: two horns of stone, a gap between them that glows
+  for (const s of [-1, 1]) { const a = s < 0 ? -SHRINE.hw : 1.9, b = s < 0 ? -1.9 : SHRINE.hw; B.step(a, b, SHRINE.z1, SHRINE.z0, 61, s < 0 ? 73 : 70.5, { ...T, lean: 0.05, u: 1.2, v: 1, size: [2, 4, 2] }); B.mono(s * 6.6, s < 0 ? 72.4 : 70, -461.5, 3.4, s < 0 ? 5.6 : 3.4, 5, { lod0: 1, col: false, occ: false, rz: -s * 0.12, taper: 0.45 }); B.mono(s * 3.2, s < 0 ? 72.4 : 70, -461.5, 2.6, 2.4, 6, { lod0: 1, col: false, occ: false, taper: 0.2 }); }
+  B.mono(0, 68.4, -459.4, 5.6, 1.6, 3, { lod0: 1, col: false, occ: false, taper: 0.05, sink: 0.1 }); ctx.fires.glow(0, 65.5, -457, 9, 0.7);
+  // ---- the back has fallen in: slopes of blocks on both sides of a gash above the hall
+  for (const s of [-1, 1]) { M.sheet('crag', 18, 24, (a, b, o) => { o[0] = s < 0 ? lerp(-38, -9.2, a) : lerp(9.2, 38, a); o[2] = lerp(-466, -511, b); o[1] = Math.max(12.3, slump(o[0], o[2])); }, (x, y, z, c) => { const k = 0.4 + 0.2 * noise3(x * 0.3, y * 0.3, z * 0.3), g = smoothstep(0, 0.4, noise3(x * 0.12, 5, z * 0.12)); c[0] = k * (1 - 0.4 * g); c[1] = k; c[2] = k * (1 - 0.6 * g); }, { far: 1 });
+    for (let i = 0; i < 130; i++) { const x = s * r.range(9.6, 36), z = r.range(-510, -468), q = r.range(1.6, 5); M.box(mat4(x, Math.max(12.3, slump(x, z)) - q * 0.12, z, -0.5 + r.range(-0.45, 0.45), r() * 6, r.range(-0.45, 0.45)), q * 1.3, q * 0.95, q, { mat: 'stoneM', lod0: 1, chips: 0.6, chip: 2 }); }
+    const cut = (z) => Math.min(44, slump(s * 9.4, z)) - 12.4; s < 0 ? B.mw(-9.3, -481.4, -9.3, -511, 12.4, 46, { ...T, lean: 0.12, top: (u) => cut(-481.4 - u) }) : B.mw(9.3, -511, 9.3, -481.4, 12.4, 46, { ...T, lean: 0.12, top: (u) => cut(-511 + u) }); }
+  B.mw(9.3, -481.6, -9.3, -481.6, 23.4, 46, { ...T, lean: 0.04, top: (u) => 17 + 4 * noise3(u * 0.3, 2, 2) });
+  // ---- low terraces beside the hall, seen over the forecourt's back wall and from the storm
+  for (const s of [-1, 1]) { const a = s < 0 ? -62 : 40, b = s < 0 ? -40 : 62; B.step(a, b, -470, -434, -4, s < 0 ? 8.2 : 6, { ...T, faces: s < 0 ? 'nw' : 'ne', lean: 0.05 }); B.step(s < 0 ? -54 : 40, s < 0 ? -40 : 54, -511, -470, -12, 4, { ...T, faces: s < 0 ? 'nw' : 'ne', lean: 0.05 }); for (const [z0, z1, y, w] of [[-470, -430.4, s < 0 ? 8.1 : 5.9, 22], [-511, -470, 3.9, 14]]) M.sheet('crag', 8, 12, (p, q, o) => { o[0] = s < 0 ? lerp(-40 - w, -40, p) : lerp(40, 40 + w, p); o[2] = lerp(z1, z0, q); o[1] = y + 0.35 * noise3(o[0] * 0.3, 4, o[2] * 0.3); }, (x, yy, z, c) => { c[0] = 0.17; c[1] = 0.32; c[2] = 0.09; }, { far: 1 }); }
+  F.scatter({ kinds: { bush: 5, broadleaf: 3, treefern: 3, cycad: 1 }, bounds: [40, 84, -556, -434], spacing: 4.2, y: (x, z) => (x < 61 ? (z > -470 ? 5.9 : z > -511 && x < 53 ? 3.9 : null) : bankY(x, z) - 0.2), seed: 73, area: () => 0.62, corrupt: (x, z) => clamp(0.2 + 0.6 * noise3(x * 0.06, 2, z * 0.06)), scale: [0.8, 1.6] });
+  F.scatter({ kinds: { bush: 5, broadleaf: 3, treefern: 2 }, bounds: [-84, -40, -511, -434], spacing: 5, y: (x, z) => (x > -61 ? (z > -470 ? 8.1 : x > -53 ? 3.9 : null) : bankY(x, z) - 0.2), seed: 74, area: () => 0.55, corrupt: () => 0.35, scale: [0.8, 1.6] });
+  // ---- roof over the way down and the vault: a dead court of slabs and shallow earth
+  B.zone('court'); M.paint = makePaint({ floor: () => 0, moss: 1.5 }); M.sheet('crag', 30, 14, (a, b, o) => { o[0] = lerp(-60, 60, a); o[2] = lerp(-511, -561, b); o[1] = 0.6 + 0.7 * fbm3(o[0] * 0.07, 3, o[2] * 0.07, 3) - 1.2 * smoothstep(3.6, 1.5, Math.hypot(o[0] + 14, o[2] + 534)); }, (x, y, z, c) => { c[0] = 0.32; c[1] = 0.42; c[2] = 0.24; }, { far: 2 }); B.mw(-60, -511, -60, -561, -14, 0.6, { ...T, top: null }); B.mw(60, -561, 60, -511, -14, 0.6, { ...T, top: null });
+  B.step(-6.4, 6.4, -526, -511, 0, 5.4, { ...T, lean: 0.06, faces: 'new' }); for (let i = 0; i < 6; i++) M.box(mat4(0, 5.6, -512.3 - i * 2.5, 0, r.range(-0.03, 0.03), 0), 13.6, 1, 2.45, { mat: 'stoneM', lod0: 1 });
+  for (const [x, z, w, h, n, lx, lz] of [[-24, -522, 3.6, 8, 2, 0.05, 0.1], [22, -530, 3.8, 9.5, 3, -0.04, -0.08], [-35, -545, 3.2, 6.5, 2, 0.1, 0], [11, -546, 3.4, 7, 2, -0.08, 0.06]]) B.stack(x, 0.4, z, w, h, n, { lx, lz }); B.tri(-4, 0.4, -546, 0.3, { w: 4.4, h: 5.2 }); B.tri(26, 0.4, -518, 1.2, { w: 4, h: 4.6, fallen: true });
+  await ctx.tick();
+
+  // ---- what lives on it
+  B.zone('hallx'); const hot = (x, y) => clamp(0.25 + 0.5 * noise3(x * 0.05, y * 0.05, 4) + (y - 13) / 90);
+  const root = (p, q, c = 0.25) => F.root(p, q, { corrupt: c });
+  for (const s of [-1, 1]) { root([[s * 7.4, 62, -457], [s * 8.4, 51, -452], [s * 7.8, 39.4, -446.4], [s * 10.6, 34, -442], [s * 11, 26, -440.6], [s * 7.6, 25, -436.6], [s * 7, 37, -446]].slice(0, 6), [1.1, 1.05, 0.95, 0.9, 0.8, 0.5], 0.3); root([[s * 12, 39.6, -446], [s * 16, 33, -442], [s * 18, 26.2, -439.4], [s * 22, 19, -435.8], [s * 24, 13.2, -433.8], [s * 29, 6, -429.4], [s * 31, 0, -427]], [0.7, 0.8, 0.75, 0.7, 0.6, 0.45, 0.14]); root([[s * 10, 13.4, -434.6], [s * 13, 15.4, -434.8], [s * 19, 13.6, -433.6], [s * 25, 14.2, -434.6], [s * 33, 13, -433]], [0.7, 0.6, 0.5, 0.4, 0.15]); }
+  for (const [x, y, z, w, h, l] of [[-24, 39.2, -441.6, 3, 13, 0], [17.5, 39.2, -441.6, 2.4, 13, 1], [-12.6, 51.2, -447, 2, 12, 1], [30, 26.2, -435.4, 2.6, 13, 1], [-27.5, 26.2, -435.4, 2.2, 13, 0], [9.6, 62, -452.6, 1.8, 11, 1]]) { B.falls(x, y, z, w, h, 0, !!l); }
+  for (const [x, z, y] of [[3, -459, 75], [-6, -470, 60], [27, -441, 29], [-21, -446, 41]]) ctx.fires.smoke(x, y, z, { height: y > 50 ? 60 : 38, width: y > 50 ? 6.5 : 4, lean: 0.5 });
+  for (const [x, y, z, R] of [[24, 27, -441, 3], [-19, 40, -446, 2.6], [31, 14, -435.4, 2.8], [-34, 14, -434, 2.4], [12, 52, -452, 2]]) { F.flesh({ p: [x, y + 0.6, z], n: [0, 0.5, 1], r: R }, { seed: Math.round(x + y) }); F.flesh([[x - 2.6, y + 1.4, z], [x, y + 0.4, z + 0.8], [x + 2, y - 3, z + 2.4], [x + 2.8, y - 7, z + 2.3]], { r: 0.4, seed: Math.round(x * 3) }); }
+  TIERS.forEach(([w, zf], k) => { const y = TIERS[k][4] - 0.6; if (k > 3) return; F.scatter({ kinds: { bush: 4, fern: 2, monstera: 1, cycad: 1, creeper: 2 }, bounds: [-w + 1, w - 1, zf - 5, zf - 1], spacing: 2.9 + k * 0.5, y: () => y, seed: 60 + k, area: (x) => (Math.abs(x) < 7 ? 0 : 0.75), corrupt: (x) => hot(x, y), scale: [0.9, 1.7] }); });
+  for (const [k, x, y, z, o] of [['strangler', -29.5, 25.2, -440, { h: 15, r: 0.7 }], ['strangler', 36, 12.2, -441, { h: 17, r: 0.8 }], ['strangler', -36.6, 12.2, -446, { h: 20, r: 0.9 }], ['palm', -24.6, 38.2, -446, { h: 9 }], ['charred', 23.6, 38.2, -447, { h: 9, r: 0.45 }], ['charred', 16.4, 50, -452, { h: 8, r: 0.4 }], ['giant', -54, 7.8, -452, { h: 40, r: 2 }], ['strangler', 52, 5.6, -450, { h: 26, r: 1.3, corrupt: 0.4 }], ['giant', -88, bankY(-88, -388), -388, { h: 50 }], ['giant', 92, bankY(92, -396), -396, { h: 48 }], ['giant', -90, bankY(-90, -424), -424, { h: 46 }], ['strangler', 88, bankY(88, -430), -430, { h: 36 }], ['strangler', -94, bankY(-94, -362), -362, { h: 38 }], ['giant', 98, bankY(98, -366), -366, { h: 50 }]]) F.tree(k, x, y, z, { collide: false, ...o });
+  for (const [x, z, y] of [[-34, -432.6, 12.6], [-28.6, -432.2, 12.6], [-16.6, -432.2, 12.6], [17, -432.2, 12.6], [27.8, -432.2, 12.6], [36, -432.2, 12.6]]) F.vine([x, y, z + 1.4], r.range(4, 8), { leaves: 0.8, corrupt: 0.2 });
+  B.zone('court'); F.scatter({ kinds: { bush: 2, fern: 4, grass: 3, cycad: 1, treefern: 1 }, bounds: [-58, 58, -560, -512], spacing: 4.4, y: () => 0.8, seed: 71, area: (x, z) => (Math.abs(x) < 8 && z > -527 ? 0 : Math.hypot(x + 14, z + 534) < 5 ? 0 : 0.6), corrupt: () => 0.45, scale: [0.8, 1.4] }); for (const [k, x, z, h] of [['charred', -45, -530, 15], ['charred', -30, -538, 11], ['charred', 45, -522, 13]]) F.tree(k, x, 0.5, z, { h, collide: false, corrupt: 0.5 });
+}

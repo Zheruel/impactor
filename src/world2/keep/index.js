@@ -1,34 +1,37 @@
-// Ossuary Keep: everything north of z = -350. buildKeep(ctx, onProgress) fills the shared context (collision, batches, fires, gates, zones, breakables, secrets, pickups, hazards) and returns
+// The temple: everything north of z = -350. buildKeep(ctx, onProgress) fills the shared context (collision, batches, fires, gates, zones, breakables, secrets, pickups, hazards) and returns
 //   { bind(collisionGeometry), lightAt(pos, out), K, times, ... }. The integrator must call bind() once with the finished collision geometry, or broken pillars keep blocking.
 import * as THREE from 'three';
 import { defineMats } from './mats.js';
 import { loadVolume, lit, K, lightAt, createBeams, createDust } from './light.js';
-import { Build } from './build.js';
-import { buildWard } from './ward.js';
-import { buildOuter } from './outer.js';
-import { buildHalls } from './halls.js';
-import { buildCistern, CR } from './cistern.js';
-import { buildRampart } from './rampart.js';
-import { buildThrone } from './throne.js';
-import { buildGates } from './gates.js';
-import { buildSecrets, beamList } from './extras.js';
+import { Temple, plantNooks } from './temple.js';
+import { buildJaws } from './jaws.js';
+import { buildPyramid } from './pyramid.js';
+import { buildHall } from './hall.js';
+import { buildVault, CR } from './vault.js';
+import { buildTerraces } from './terraces.js';
+import { buildCrater } from './crater.js';
+import { buildPortals } from './portals.js';
+import { beamList } from './shafts.js';
+import { loadFlora } from '../flora/index.js';
 import { buildZones } from './zones.js';
 import { Pillars } from './breakables.js';
-import { createWater } from './water.js';
+import { createWater, createShallows } from './water.js';
 import { damp } from '../../core/util.js';
 import { SUN_DIR } from '../../render/materials.js';
 export async function buildKeep(ctx, onProgress = () => {}) {
   const times = {}; let mark = performance.now(); const lap = (n, k) => { times[n] = Math.round(performance.now() - mark); mark = performance.now(); onProgress(k); };
-  defineMats(ctx.mats); const B = new Build(ctx), own = { all: B.occs.all }; B.shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
+  defineMats(ctx.mats); if (!ctx.flora) await loadFlora(ctx); const B = new Temple(ctx), own = { all: B.occs.all }; B.shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
   await Promise.all([loadVolume(), B.props.load(['rock_07', 'rock_09', 'rock_moss_set_01'], { mud: 0 })]); lap('load', 0.1);
-  await buildWard(B, ctx); lap('ward', 0.3); await buildOuter(B, ctx); lap('outer', 0.4); await buildHalls(B, ctx); lap('halls', 0.55); await buildCistern(B, ctx); lap('cistern', 0.68); await buildRampart(B, ctx); lap('rampart', 0.78); await buildThrone(B, ctx); lap('throne', 0.86); buildSecrets(B, ctx); buildGates(B, ctx); buildZones(ctx); B.paintThrone = B.M.paint; const pillars = new Pillars(B, ctx); ctx.breakables.push(...pillars.items); lap('data', 0.9);
+  await buildJaws(B, ctx); lap('jaws', 0.3); await buildPyramid(B, ctx); lap('pyramid', 0.4); await buildHall(B, ctx); lap('hall', 0.55); await buildVault(B, ctx); lap('vault', 0.68); await buildTerraces(B, ctx); lap('terraces', 0.78); await buildCrater(B, ctx); lap('crater', 0.84); plantNooks(B, { max: 800, corrupt: (x, y, z) => (z > -431 ? 0.6 * Math.max(0, (-398 - z) / 32) : z > -511 ? 0.5 : z > -561 ? 0.8 : z > -604 ? 0.45 : 0.9) }); lap('nooks', 0.86); buildPortals(B, ctx); buildZones(ctx); const pillars = new Pillars(B, ctx); ctx.breakables.push(...pillars.items); lap('data', 0.9);
   await ctx.tick(); B.M.finish(ctx.root, ctx.mats); lap('meshes', 0.95); B.props.finish(); for (const S of B.props.sets) lit(S.mesh.material); lap('props', 0.97);
   // shadows are cast by the plain light blockers, one mesh per zone
   const proxies = {}; for (const k in B.occs) { if (!B.occs[k].n) continue; const g = B.occs[k].build(); g.computeBoundingSphere(); B.occs[k] = g; const m = new THREE.Mesh(g, B.shadowMat); m.castShadow = true; m.frustumCulled = true; m.name = `keep:shadow:${k}`; m.matrixAutoUpdate = false; m.renderOrder = -20; ctx.root.add(m); proxies[k] = m; }
-  const water = createWater({ x0: CR.x0, x1: CR.x1, z0: CR.z1, z1: CR.z0, y: CR.water, coarse: (k) => B.M.coarse(k) }); ctx.root.add(water); const beams = createBeams(beamList(), SUN_DIR); ctx.scene.add(beams); const dust = createDust(B.dust); ctx.scene.add(dust); lap('rest', 1);
+  // the mirror image leaves out loose pieces: roots, props and plants far from the water's edge add nothing to a rippled reflection
+  const hid = []; let loose = null; const mirror = (k) => { if (!k) { for (const o of hid) o.visible = true; hid.length = 0; return; } loose ||= [...ctx.batch.meshes.map((o) => o.mesh), ...ctx.root.children.filter((o) => /^flora:(static|crack|falls|lava|leaves|wood)|^floraCrust/.test(o.name))]; for (const o of loose) if (o.visible) { o.visible = false; hid.push(o); } };
+  const water = createWater({ x0: CR.x0, x1: CR.x1, z0: CR.z1, z1: CR.z0, y: CR.water, coarse: (k) => { B.M.coarse(k); mirror(k); } }); ctx.root.add(water); const shallows = createShallows(B.pools); ctx.root.add(shallows); const beams = createBeams(beamList(), SUN_DIR); ctx.scene.add(beams); const dust = createDust(B.dust); ctx.scene.add(dust); lap('rest', 1);
   // what can be seen from where. Everything else is switched off
   const show = {}, light = { cold: 1, warm: 0, sun: 1 }, open = (n) => ctx.gates[n].k > 0;
-  const L = { south: ['front', 'hallx', 'crag'], ward: ['ward'], yard: ['front', 'ward', 'hallx', 'crag'], halls: ['halls'], in: ['halls', 'hallx'], back: ['ward', 'front'], crypt: ['cistern'], down: ['cistern', 'court'], sky: ['hallx'], walk: ['rampart'], storm: ['rampart', 'court', 'hallx', 'ward', 'front', 'crag', 'thronex'], king: ['throne'], end: ['throne', 'thronex', 'crag'], home: ['rampart', 'hallx'] }, names = Object.keys(proxies), on = (l) => { for (let i = 0; i < l.length; i++) show[l[i]] = true; };
+  const L = { south: ['front', 'hallx', 'crag', 'beast'], ward: ['ward'], yard: ['front', 'ward', 'beast', 'hallx', 'crag'], halls: ['halls'], in: ['halls', 'hallx'], back: ['ward', 'front', 'beast'], crypt: ['cistern'], down: ['cistern', 'court'], sky: ['hallx'], walk: ['rampart'], storm: ['rampart', 'court', 'hallx', 'crag', 'thronex'], king: ['throne'], end: ['throne', 'thronex', 'crag'], home: ['rampart', 'hallx'] }, names = Object.keys(proxies), on = (l) => { for (let i = 0; i < l.length; i++) show[l[i]] = true; };
   const see = (p) => {
     for (let i = 0; i < names.length; i++) show[names[i]] = false; const z = p.z;
     if (z > -351) { on(L.south); if (z < -335 || (open('wardIn') && Math.abs(p.x) < 40)) on(L.ward); }
@@ -39,8 +42,12 @@ export async function buildKeep(ctx, onProgress = () => {}) {
     else { on(L.end); if (open('throneIn') || z > -604) on(L.home); }
   };
   const vis = (k) => show[k] === true;
+  // under the roof nothing of the jungle can be seen: its trees, the south and loose pieces outside are switched off
+  let stat = null; const hideStat = (z) => { stat ||= ctx.root.children.filter((o) => o.name.startsWith('flora:static')); for (const o of stat) if (o.geometry.boundingSphere.center.z > z) o.visible = false; };
+  const jungle = (on) => { const F = ctx.flora, T = F.trees; if (T) for (const q of [T.wood, T.leaf, T.sWood, T.sLeaf]) if (q?.B) q.B.visible = on; if (F.plants?.all) for (const q of F.plants.all) if (q.mesh[3]) q.mesh[3].visible = on; if (on) return; for (const o of ctx.batch.meshes) if (o.z > -426) o.mesh.visible = false; hideStat(-426); };
+  const roofed = (p) => p.y < 11 && ((p.z < -432 && p.z > -511 && Math.abs(p.x) < 37 && !(open('wardOut') && p.z > -474 && Math.abs(p.x) < 17)) || (p.z <= -511 && p.z > -556 && p.y < 0.6));
   ctx.onUpdate((dt, time, p) => {
-    see(p); B.M.near = p.y < 0.6 && p.z < -513 && p.z > -561 ? 17 : 26; B.M.cull(p, vis); B.props.update(p); for (let i = 0; i < names.length; i++) proxies[names[i]].visible = vis(names[i]); water.visible = vis('cistern') && p.y < 1; beams.visible = p.z < -428 && p.z > -563; dust.visible = p.z < -425 && p.z > -558; pillars.update(dt, p, vis('throne'));
+    see(p); jungle(!roofed(p)); if (p.y < 7.5 && p.z < -356 && p.z > -431 && !open('wardIn')) hideStat(-346); if (p.y < 0.6 && p.z < -513 && p.z > -556 && !(open('hallsOut') && p.z > -528)) hideStat(-508); B.M.near = p.y < 0.6 && p.z < -513 && p.z > -561 ? 17 : 26; B.M.cull(p, vis); B.props.update(p); for (let i = 0; i < names.length; i++) proxies[names[i]].visible = vis(names[i]); water.visible = vis('cistern') && p.y < 1; shallows.visible = vis('ward'); beams.visible = p.z < -428 && p.z > -563; dust.visible = p.z < -425 && p.z > -558; pillars.update(dt, p, vis('throne'));
     lightAt(p, light); K.uCamSky.value = damp(K.uCamSky.value, light.cold, 3, dt); K.uFlick.value = 1 + 0.05 * Math.sin(time * 9.3) * Math.sin(time * 5.1) + 0.03 * Math.sin(time * 23);
   });
   return { times, B, K, lightAt, proxies, pillars, beams, dust, water, show, bind(col) { pillars.bind(col); } };

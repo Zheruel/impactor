@@ -1,6 +1,6 @@
-// Pillars of the King's Court that shatter. Same interface as the old src/world/breakables.js: { kind, pos, radius, height, hp, maxHp, broken, break(), restore() }.
+// Monoliths of the crater that shatter. Same interface as the old src/world/breakables.js: { kind, pos, radius, height, hp, maxHp, broken, break(), restore() }.
 import * as THREE from 'three';
-import { Mason, round } from './stone.js';
+import { Mason } from './stone.js';
 import { mat4 } from '../kit.js';
 import { rng, TAU, clamp } from '../../core/util.js';
 import { PILLARS, C } from './throne.js';
@@ -9,10 +9,9 @@ export class Pillars {
   constructor(B, ctx) {
     this.items = []; this.live = false; const N = this.N = 200, r = rng(909); this.ctx = ctx;
     for (const q of PILLARS) {
-      const grp = new THREE.Group(), stump = new THREE.Group(), n0 = ctx.col.n; ctx.col.cyl(q.x, C.y - 0.2, q.z, q.r + 0.1, q.h + 0.2, 10); const n1 = ctx.col.n; for (const [g, y0, h, top] of [[grp, 0, q.h, null], [stump, 0, 1.5, 1]]) {
-        const M = new Mason(ctx); M.zone = 'p'; M.paint = B.paintThrone; M.wall(round(q.x, q.z, q.r, C.y - 0.1), TAU * q.r, h, { mat: 'stoneD', course: [0.75, 1.15], block: [1.1, 1.9], curve: 0.45, seed: Math.round(q.x * 5), courseSeed: Math.round(q.z), hiTop: 7, chips: 0.5, top: top ? (u) => 0.75 + 0.6 * Math.sin(u * 1.7 + q.x) : null }); M.box(mat4(q.x, C.y + 0.28, q.z, 0, q.x, 0), 3.3, 0.7, 3.3, { mat: 'stoneD', chips: 0.6 });
-        if (!top) { M.box(mat4(q.x, C.y + q.h + 0.25, q.z, 0, q.x, 0), 3, 0.7, 3, { mat: 'stoneD', chips: 0.6 }); M.box(mat4(q.x, C.y + q.h - 0.25, q.z, 0, q.x + 0.4, 0), 2.6, 0.4, 2.6, { mat: 'stoneD', chips: 0.5 }); for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.6, c = Math.cos(a), s = Math.sin(a); M.tube('kbone', [[q.x + c * 1.3, C.y + 0.5, q.z + s * 1.3], [q.x + c * 1.42, C.y + 3, q.z + s * 1.42], [q.x + c * 1.3, C.y + 6.5, q.z + s * 1.3], [q.x + c * 1.75, C.y + q.h - 0.3, q.z + s * 1.75]], (t) => 0.2 + 0.12 * Math.exp(-((t / 0.08) ** 2)) + 0.14 * Math.exp(-(((1 - t) / 0.08) ** 2)), { sides: 8, segs: 14, color: [0.52, 0.46, 0.37], seed: i }); } }
-        else M.wall((u, v, d, o) => { const a = u / 0.9, R = 0.1 + v; o[0] = q.x + Math.cos(a) * R; o[2] = q.z + Math.sin(a) * R; o[1] = C.y + 0.75 + 0.25 * Math.sin(a * 2) + d; }, TAU * 0.9, 1.15, { mat: 'core', course: [0.5, 0.6], block: [0.6, 1], out: 0.12, chips: 0.3 });
+      const grp = new THREE.Group(), stump = new THREE.Group(), n0 = ctx.col.n; ctx.col.cyl(q.x, C.y - 0.2, q.z, q.r + 0.1, q.h + 0.2, 10); const n1 = ctx.col.n, lean = [r.range(-0.03, 0.03), r.range(-0.03, 0.03)], ry = r.range(-0.5, 0.5); for (const [g, top] of [[grp, 0], [stump, 1]]) {
+        const M = new Mason(ctx); M.zone = 'p'; M.paint = B.paintThrone; const st = (y, h, w, k) => M.box(mat4(q.x + (y + h / 2) * lean[1], C.y + y + h / 2, q.z - (y + h / 2) * lean[0], -lean[0], ry + k * 0.09, -lean[1]), w, h, w * 0.86, { mat: k & 1 ? 'stoneM' : 'stoneD', bevel: 0.24, rough: 0.12, step: 0.55, chips: 0.6, chip: 2.4, foot: k ? undefined : C.y - 0.1, r: rng(Math.round(q.x * 7 + q.z * 3) + k), warp: (p) => { const t = p[1] / h + 0.5; p[0] *= 1 - 0.07 * t; p[2] *= 1 - 0.07 * t; } });
+        if (!top) { st(-0.4, 4.6, 2.5, 0); st(4.17, 3.5, 2.3, 1); st(7.64, q.h - 7.64, 2.1, 2); } else { st(-0.4, 1.5, 2.5, 0); M.box(mat4(q.x + 0.3, C.y + 1.15, q.z, 0.3, ry, 0.25), 1.8, 0.8, 1.6, { mat: 'stoneD', bevel: 0.15, chips: 0.9, chip: 2.4 }); }
         M.finish(g, ctx.mats); M.cull({ x: q.x, z: q.z }, () => true); g.userData.M = M; ctx.root.add(g); } stump.visible = false;
       const o = { kind: 'pillar', pos: new THREE.Vector3(q.x, C.y, q.z), radius: q.r, height: q.h, hp: 320, maxHp: 320, broken: false, size: 1, grp, stump, range: [n0, n1 - n0], break: () => this.shatter(o), restore: () => this.restore(o) }; this.items.push(o);
       const pr = new THREE.Mesh(new THREE.CylinderGeometry(q.r - 0.05, q.r - 0.05, q.h, 10), B.shadowMat); pr.position.set(q.x, C.y + q.h / 2, q.z); pr.castShadow = true; grp.add(pr);

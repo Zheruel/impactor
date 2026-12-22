@@ -10,7 +10,7 @@ const V3 = THREE.Vector3, tex3 = () => { const t = new THREE.Data3DTexture(new U
 /** Shared uniforms. uColdK / uWarmK scale the two layers, uFlashK adds lightning. */
 export const K = {
   tLA: { value: tex3() }, tLB: { value: tex3() }, tLC: { value: tex3() }, uLO: { value: new V3(VOL.x, VOL.y, VOL.z) }, uLS: { value: new V3(1 / (VOL.nx * VOL.cell), 1 / (VOL.ny * VOL.cell), 1 / (VOL.nz * VOL.cell)) },
-  uCold: { value: new THREE.Color(0.86, 0.98, 1.18) }, uWarm: { value: new THREE.Color(1, 0.49, 0.19) }, uColdK: { value: 1.6 }, uWarmK: { value: 0.7 }, uCamSky: { value: 1 }, uFlick: { value: 1 },
+  uCold: { value: new THREE.Color(0.86, 0.98, 1.18) }, uWarm: { value: new THREE.Color(1, 0.49, 0.19) }, uColdK: { value: 1.6 }, uWarmK: { value: 0.92 }, uCamSky: { value: 1 }, uFlick: { value: 1 },
 };
 export const volume = { a: null, b: null, sun: null, ready: false };
 /** Raw volume layout: nx*ny*nz * RGBA8 (cold), then the same for warm light, then R8 sun visibility. */
@@ -36,7 +36,7 @@ const PARS = /* glsl */`
 const SAMPLE = /* glsl */`
   { vec3 gn = normalize(cross(dFdx(vKeepP), dFdy(vKeepP))); vec3 wn = normalize((vec4(normal, 0.)*viewMatrix).xyz); vec3 q = (vKeepP + wn*.75 + gn*.35 - uLO)*uLS; vec3 cl = clamp(q, vec3(.002), vec3(.998)); vec4 A = texture(tLA, cl), B = texture(tLB, cl);
     kCold = A.r*A.r*${VOL.cold.toFixed(1)}; kCold = (${REF.toFixed(3)}*pow(kCold/${REF.toFixed(3)}, kCold < ${REF.toFixed(3)} ? .5 : 1.) + .013)*uColdK; /* the eye adapts: deep shade is lifted, open sky is not */ kSun = smoothstep(.12,.75,texture(tLC, cl).r); kCd = A.gba*2.-1.; kWarm = pow(B.r*B.r*${VOL.warm.toFixed(1)}, .64)*uWarmK*uFlick; kWd = B.gba*2.-1.;
-    float outK = smoothstep(0., .03, max(max(-q.x, q.x-1.), max(-q.z, q.z-1.))); kCold = mix(kCold, ${REF.toFixed(3)}*uColdK, outK); kWarm *= 1.-outK; kSun = mix(kSun, 1., outK); kSky = clamp(kCold/(${REF.toFixed(3)}*max(uColdK,.001)), 0., 1.); }`;
+    float outK = smoothstep(0., .03, max(max(max(-q.x, q.x-1.), max(-q.z, q.z-1.)), (q.y-1.)*.4)); kCold = mix(kCold, ${REF.toFixed(3)}*uColdK, outK); kWarm *= 1.-outK; kSun = mix(kSun, 1., outK); kSky = clamp(kCold/(${REF.toFixed(3)}*max(uColdK,.001)), 0., 1.); }`;
 const LIGHTS = () => {
   const C = THREE.ShaderChunk; // the key light keeps its shadow map near the camera and uses baked visibility beyond it; the other directional lights only reach places open to the sky
   return `${SAMPLE}\n${C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
@@ -47,7 +47,7 @@ const LIGHTS = () => {
       float wl = length(kWd); if (wl > .02 && kWarm > .001) { vec3 L = normalize((viewMatrix*vec4(kWd,0.)).xyz); PhysicalMaterial pm = material; pm.roughness = max(pm.roughness, .3); reflectedLight.directSpecular += saturate(dot(geometryNormal, L))*uWarm*kWarm*wl*12.566*BRDF_GGX(L, geometryViewDir, geometryNormal, pm)*.8; } }`;
 };
 const FOG = /* glsl */`#ifdef USE_FOG
-  { vec4 af = atmoFog(vFogRel); float fk = .5*(kSky + uCamSky); gl_FragColor.rgb = mix(gl_FragColor.rgb, af.rgb*mix(.16, 1., fk*fk) + uWarm*min(kWarm, 1.5)*.045, af.a); }
+  { vec4 af = atmoFog(vFogRel); float fk = .5*(kSky + uCamSky); gl_FragColor.rgb = mix(gl_FragColor.rgb, af.rgb*mix(.16, 1., fk*fk) + uWarm*min(kWarm, 1.5)*.016, af.a); }
 #endif`;
 /** Make a material use the baked light. offset: vertex colour alpha picks a different part of the texture for every stone. topByAlpha: vertex alpha scales the `top` layer (mud over paving). */
 export function lit(mat, { offset = false, topByAlpha = false } = {}) {
