@@ -7,11 +7,18 @@ const V = THREE.Vector3, _a = new V(), _b = new V(), _d = new V(), _n = { x: 0, 
 /** Attacks the player can parry announce themselves with the same short sound. */
 const CUE = new Set(['raptor:bite', 'spitter:spit', 'warhorn:sweep', 'anky:tail', 'behemoth:sweep', 'rex:bite']);
 
+const _s = new THREE.Vector3(), STEP = { warhorn: { sfx: 'stepHeavy', shake: 0.12, far: 22, vol: 0.8, dust: 2, size: 0.7 }, anky: { sfx: 'stepHeavy', shake: 0.09, far: 20, vol: 0.6, dust: 1, size: 0.6 }, behemoth: { sfx: 'behemothStep', shake: 0.24, far: 38, vol: 0.9, dust: 4, size: 1.3 }, rex: { sfx: 'rexStomp', shake: 0.28, far: 45, vol: 0.55, dust: 4, size: 1.4 } };
 export class Enemy {
   constructor(g, rig, def, pos, yaw = 0) {
     this.g = g; this.rig = rig; this.def = def; this.type = def.type; this.pos = pos.clone(); this.vel = new V(); this.kb = new V(); this.yaw = yaw; this.turn = 0; this.maxHp = def.hp * (def.boss ? 1 : g.diff.hp); this.hp = this.maxHp; this.radius = rig.radius; this.height = rig.height; this.heavy = !!def.heavy; this.boss = !!def.boss; this.fly = !!def.fly; this.big = !!def.big;
     this.dead = false; this.active = false; this.gone = false; this.state = 'spawn'; this.st = 0; this.action = null; this.at = 0; this.ad = 1; this.fired = 0; this.cd = rand(0.4, 1.6); this.stun = 0; this.dazed = 0; this.wasDazed = false; this.flash = 0; this.hurt = 0; this.hurtSide = 1; this.telegraph = 0; this.wish = new V(); this.speedMul = rand(0.92, 1.1); this.side = Math.random() < 0.5 ? -1 : 1; this.token = null; this.grounded = true; this.vy = 0; this.pinned = null; this.heat = 0; this.seen = 0; this.los = false; this.losT = rand(0, 0.3); this.p = { time: 0, speed: 0, strafe: 0, turn: 0, grounded: true, action: null, t: 0, aimYaw: 0, aimPitch: 0, hurt: 0, hurtSide: 1, stun: 0, telegraph: 0 }; this.phase = rand(0, 10);
+    if (STEP[this.type]) rig.onStep = (x, z, k) => this._foot(x, z, k);
     rig.root.position.copy(pos); rig.root.rotation.y = yaw; g.E.scene.add(rig.root); for (const m of rig.mats) if (m.userData.u) { m.userData.u.uDissolve.value = 0; m.userData.u.uHeat.value = 0; if (m.userData.u.uEdge) m.userData.u.uEdge.value = def.boss ? 0.1 : 0.3; }
+  }
+  /** A real foot came down (x, z in the creature's own space): dust, shake and sound where it landed. */
+  _foot(x, z, k) {
+    if (this.dead || this.gone) return; this.stepped = true; const g = this.g, c = Math.cos(this.yaw), s = Math.sin(this.yaw), F = STEP[this.type]; if (!F) return; _s.set(this.pos.x + x * c + z * s, this.pos.y, this.pos.z - x * s + z * c);
+    const near = clamp(1 - _s.distanceTo(g.player.pos) / F.far); if (near <= 0) return; g.player.shake(near * F.shake * Math.min(k, 1.4)); g.audio.sfx(F.sfx, { pos: _s.clone(), vol: Math.min(1, F.vol * (0.7 + k * 0.4)) }); g.fx.smoke(_s, F.dust, { spread: F.size * 0.5, size: F.size, a: 0.28, up: 0.5, life: 0.9 });
   }
   aimPoint(out) { const h = this.rig.hits[this.def.aim ?? 0]; if (h) { out.copy(h.offset); return h.bone.localToWorld(out); } return out.copy(this.pos).setY(this.pos.y + this.height * 0.6); }
   distTo(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
