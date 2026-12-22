@@ -7,6 +7,7 @@ import { painted } from '../../render/materials.js';
 import { fbm3, noise3, rng, smoothstep, clamp } from '../../core/util.js';
 import { southY, southEdge, corrupt, TRENCH, TOTEMS, GATES, polyline } from '../plan.js';
 import { mark } from './marks.js';
+import { buildBeacons } from './beacons.js';
 const V = THREE.Vector3, R0 = 'root';
 const plain = (g) => { for (const k of ['skinIndex', 'skinWeight']) g.deleteAttribute(k); return g; };
 const megaMat = () => painted({ tex: 'cliff', scale: 0.21, color: 0xffffff, bump: 1.7, wet: 1, contrast: 1.15, top: { color: 0x2c3d12, tex: 'moss', amount: 1 } });
@@ -72,5 +73,5 @@ export async function buildStones(ctx) {
   // a broken row on both sides of the main trail, and lone stones on the banks
   for (const [x, z, v, r] of [[-7.6, -160, 0, 0.2], [7.8, -161, 0, -0.3], [-7.9, -170, 0, 0.1], [7.7, -171.5, 4, 0.2], [-7.7, -180, 4, 0.3], [-7.8, -190, 0, -0.1], [-8, -193, 4, 0.1], [8.6, -207, 0, 0.2], [-8.4, -226, 1, 0.1], [8.8, -243, 4, 0.5], [-8.6, -270, 0, 0.1], [8.2, -271, 0, -0.15], [-13, -36, 4, 0.4], [40, -72, 0, 0.3], [-24, -104, 2, 0.6], [22, -297, 2, 0.4], [-18, -291.5, 1, 1.4], [13, -347, 0, 0.2], [-13, -341, 4, 0.2]]) if (!spoken(x, z) && southEdge(x, z) < 1 && ctx.clear(x, z, 1.7) && !TRENCH.lines.some((L) => polyline(L, x, z) < TRENCH.half + 0.8)) megalith(ctx, v, x, z, r, q.range(0.85, 1.1));
   for (let i = 0, n = 0; i < 900 && n < 30; i++) { const x = q.range(-112, 112), z = q.range(-346, -140), e = southEdge(x, z); if (e < 4 || e > 14 || (z < -296 && x > -20)) continue; n++; megalith(ctx, q.int(0, 4), x, z, q() * 6, q.range(1.1, 2.1), { solid: false, sink: 0.6 }); }
-  await ctx.tick(); totems(ctx); await ctx.tick(); gate(ctx); await ctx.tick();
+  await ctx.tick(); totems(ctx); buildBeacons(ctx); await ctx.tick(); gate(ctx); await ctx.tick();
 }

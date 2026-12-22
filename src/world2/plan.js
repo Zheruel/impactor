@@ -85,13 +85,24 @@ export const vale = (x, z, e) => smoothstep(2.6 - 2.3 * mouth(x, z), 6.5 - 2.5 *
 export const lowBank = (x, z) => Math.max(ledge(x, z), smoothstep(41, 37, Math.abs(x + 2)) * smoothstep(-55, -58, z) * smoothstep(-102, -99, z));
 /** Hidden side pockets of the south: narrow way in, small clearing at the end. [entrance, clearing, clearing radius, half width of the way in = 2.3]. */
 export const POCKETS = [[[26, 6], [47, 13], 4.6, 3.3], [[-60, -96], [-82, -106], 4.4], [[56, -112], [66, -127], 4.2], [[-88, -196], [-102, -193], 3.8], [[-60, -327], [-81, -329], 4.4]];
+/** Short side places with a reward, built in south/nooks.js: way in [from, to], clearing c and radius r, half width of the way, floor height y where it is not the ground's own (blended in along the way).
+ *  The fence stands 0.9 m inside r and half, behind the walls that nooks.js puts up. */
+export const NOOKS = [
+  { key: 'snag', way: [[22.5, -127], [17.5, -119.9]], c: [17.5, -119.9], r: 3.4, half: 2.5 }, // Old Growth, east: a dead giant one can walk into
+  { key: 'hollow', way: [[-53, -111], [-64.5, -116.8]], c: [-64.5, -116.8], r: 3.3, half: 3.2 }, // Old Growth, west: a hollow trunk in the bank
+  { key: 'den', way: [[90, -262], [101.5, -263]], c: [101.5, -263], r: 5.7, half: 3.4, y: -4.9, from: [92, 97, 'x'] }, // Bone Valley: a den under old ribs
+  { key: 'grotto', way: [[-47, -337.6], [-47, -344.6]], c: [-47, -344.6], r: 3.6, half: 3.1, y: -9.1, from: [-338.4, -340.4, 'z'] }, // The Falls: behind the sheet of water beside the northern ramp
+];
+/** Distance to the nearest nook, negative inside. */
+export const nook = (x, z) => { let d = 1e9; for (const n of NOOKS) if (Math.abs(n.c[1] - z) < 22 && Math.abs(n.c[0] - x) < 22) d = Math.min(d, sm(polyline(n.way, x, z) - n.half, Math.hypot(x - n.c[0], z - n.c[1]) - n.r, 0.8)); return d; };
 /** Distance to a polyline and position along it: writes PL.d, PL.s (metres), PL.len. */
 export const PL = { d: 0, s: 0, len: 0 };
 export function polyline(L, x, z) { let best = 1e9, bs = 0, acc = 0; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (l * l)), q = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (q < best) { best = q; bs = acc + t * l; } acc += l; } PL.d = best; PL.s = bs; PL.len = acc; return best; }
 const box = (x, z, x0, x1, z0, z1, r) => { const qx = Math.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + r, qz = Math.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + r; return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - r; };
 const sm = (a, b, k) => { const h = clamp(0.5 + (0.5 * (b - a)) / k); return lerp(b, a, h) - k * h * (1 - h); };
 /** Signed distance to the edge of the walkable south: negative inside. The banks, cliffs and the invisible fence follow it. */
-export function southEdge(x, z) {
+export const southEdge = (x, z) => Math.min(mainEdge(x, z), nook(x, z));
+function mainEdge(x, z) {
   const w = z > -150 ? 1.6 * noise3(x * 0.11, 3, z * 0.11) + 0.7 * noise3(x * 0.31, 9, z * 0.31) : z > -284 ? 2.4 * noise3(x * 0.07, 3, z * 0.07) : 0; let d = 1e9;
   if (z > -70) d = Math.min(d, Math.hypot(x, z + 9) - 33.5);
   if (z > -66 && z < -30) d = sm(d, box(x, z, -10, 10, -56, -36, 3), 3);
@@ -133,9 +144,10 @@ export function southY(x, z, fine = true) {
   if (e > -1) { const d = e + 1, big = 6 + 5 * fbm3(x * 0.018, 6, z * 0.018, 3);
     let H = z > -150 ? 7.5 : z > -286 ? 6.2 : 9; const open = ledge(x, z);
     if (z < -286) H = lerp(H, 13, smoothstep(-288, -296, z)); let up = H * (1 - Math.exp(-d / (z < -290 ? 3.2 : 3.4))) * (0.8 + 0.35 * noise3(x * 0.09, 8, z * 0.09)) + big * smoothstep(6, 46, d);
-    if (z < -288) { const inner = x > 4 && z < GORGE.south + 2 && z > GORGE.north - 2; if (inner) up *= smoothstep(26, 60, x); up *= smoothstep(-352, -344, z) * 0.6 + 0.4; }
+    if (z < -50 && z > -80) up *= 1 - 0.94 * smoothstep(19, 13, Math.abs(x - 1)) * smoothstep(-50, -55, z) * smoothstep(-74, -66, z); if (z < -288) { const inner = x > 4 && z < GORGE.south + 2 && z > GORGE.north - 2; if (inner) up *= smoothstep(26, 60, x); up *= smoothstep(-352, -344, z) * 0.6 + 0.4; }
     h += lerp(up, -13 * smoothstep(0.5, 11, d) + big * smoothstep(30, 90, d) * 0.6 + 9.5 * smoothstep(24, 58, d), open); }
-  if (e > 0.5 && z < -56 && z > -100 && x > -40 && x < 36) { const v = vale(x, z, e); if (v > 0) h = lerp(h, -5.4 + 0.5 * noise3(x * 0.07, 5, z * 0.07), v); h += (1.1 - 0.9 * mouth(x, z)) * Math.exp(-(((e - 3.4) / 1.5) ** 2)) * smoothstep(38, 30, Math.abs(x + 2)) * smoothstep(-57, -60, z); } // a low lip, then the herd's clearing
+  if (e > 0.5 && z < -56 && z > -100 && x > -40 && x < 36) { const v = vale(x, z, e); if (v > 0) h = lerp(h, lerp(-6.6, -4.3, smoothstep(-60, -72, z)) + 0.35 * noise3(x * 0.07, 5, z * 0.07), v); h += 1.1 * (1 - mouth(x, z)) * Math.exp(-(((e - 3.4) / 1.5) ** 2)) * smoothstep(38, 30, Math.abs(x + 2)) * smoothstep(-57, -60, z); } // a low lip, then the herd's clearing
+  for (const n of NOOKS) if (n.y !== undefined && Math.abs(n.c[1] - z) < 14 && Math.abs(n.c[0] - x) < 14) { const k = smoothstep(-0.1, -1.05, Math.min(polyline(n.way, x, z) - n.half, Math.hypot(x - n.c[0], z - n.c[1]) - n.r)) * smoothstep(n.from[0], n.from[1], n.from[2] === 'x' ? x : z); if (k > 0) h = lerp(h, n.y, k); }
   if (fine) h += 0.05 * noise3(x * 0.9, 2, z * 0.9) + 0.03 * noise3(x * 2.1, 5, z * 2.1);
   const seam = smoothstep(-343, -349.5, z) * smoothstep(40, 30, Math.abs(x)); return lerp(h, 0, seam);
 }
@@ -144,13 +156,13 @@ const CORNERS = [[-35, -13.5, 6.5], [-12, 24, 6.5], [22, -34.5, 4], [24.5, -43.5
 /** The invisible fence round everything the player can reach in the south: negative inside, 0 on the fence. It runs along the foot of the banks (nobody can stand up there), over the rock spine
  *  on both sides of the living gate, along the rim above the eastern river, and closes the seam to the temple half. tools/leaks.mjs checks it. */
 export const fence = (x, z) => {
-  if (z <= SEAM_Z) return -1; let f = southEdge(x, z) - lerp(1.2, 0.5, lowBank(x, z)); const ax = Math.abs(x), dz = Math.abs(z + 288.3);
+  if (z <= SEAM_Z) return -1; const side = nook(x, z) + 0.9; let f = mainEdge(x, z) - lerp(1.2, 0.5, lowBank(x, z)); const ax = Math.abs(x), dz = Math.abs(z + 288.3);
   if (dz < 5 && ax > 5) f = Math.max(f, Math.min(lerp(2.3, 4.8, smoothstep(40, 45, ax)) - dz, ax - 7.6));
   for (const c of CORNERS) if (Math.abs(c[1] - z) < 9) f = Math.max(f, c[2] - Math.hypot(x - c[0], z - c[1]));
   if (x > 3 && z < -297 && z > -345) f = Math.max(f, Math.min(lerp(-2.3, -0.3, smoothstep(-300, -340, z)) - southY(x, z, false) - 1, x - 4.6));
   // western gorge: the walls above the two ramps. The river bed, the ramps and the side pocket stay open
   if (x < -32 && z < -292 && z > -349) f = Math.max(f, Math.min(-33 - x, southY(x, z, false) + 10.3, polyline(GORGE.down, x, z) - 4.6, polyline(GORGE.up, x, z) - 4.6, polyline(POCKETS[4], x, z) - 3.4, Math.hypot(x - POCKETS[4][1][0], z - POCKETS[4][1][1]) - POCKETS[4][2] - 0.8));
-  return f;
+  return Math.min(f, side);
 };
 /** Terrain outline of the south: the mesh covers x -210..210, z -350..60. */
 export const SOUTH = { x0: -210, x1: 210, z0: SEAM_Z, z1: 60, paths: PATHS };

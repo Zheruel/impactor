@@ -1,0 +1,33 @@
+// The landmark over each standing totem: a leaning column of dark smoke lit red from below, a thin stream of embers in it and a glow in the cloud it feeds.
+// All three are one mesh and one draw call. A column dies within 2 s of its totem breaking (it lifts off the ground and thins out) and grows back on restore().
+import * as THREE from 'three';
+import { G } from '../../render/materials.js';
+const HIGH = 66, SEG = 26, SPARKS = 46;
+export function buildBeacons(ctx) {
+  const p = [], a = [], b = [], idx = [], ribbon = (t, i, k, w) => { const o = p.length / 3; for (let j = 0; j <= SEG; j++) for (const s of [-1, 1]) { p.push(t.pos.x, t.pos.y + t.height, t.pos.z); a.push(s, j / SEG, 0); b.push(k, i, w); } for (let j = 0; j < SEG; j++) { const c = o + j * 2; idx.push(c, c + 1, c + 2, c + 1, c + 3, c + 2); } };
+  const quad = (t, i, k, w, h) => { const o = p.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { p.push(t.pos.x, t.pos.y + t.height, t.pos.z); a.push(x, y, h); b.push(k, i, w); } idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); };
+  const T = ctx.totems; T.forEach((t, i) => { quad(t, i, 2, 15, 0.93); ribbon(t, i, 0, 1); quad(t, i, 2, 8, 0.0); ribbon(t, i, 1, 1); for (let n = 0; n < SPARKS; n++) quad(t, i, 3, 1, (n * 0.618 + i * 0.3) % 1); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 3)); g.setIndex(idx);
+  const u = { uTime: G.uTime, uK: { value: new THREE.Vector3(1, 1, 1) }, uFogC: { value: new THREE.Color() }, uDens: { value: 0.01 } };
+  // aB.x: 0 smoke, 1 stream of embers, 2 glow, 3 spark
+  const m = new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    vertexShader: `attribute vec3 aS, aB; uniform float uTime, uDens; uniform vec3 uK; varying vec3 vS, vB; varying float vD, vK, vF;
+      vec3 axis(float t, float i){ float h = t*${HIGH.toFixed(1)}; return vec3(h*(.12+.34*t) + sin(h*.075 - uTime*.32 + i*2.1)*2.2*t, h, h*(.03+.12*t) + sin(h*.06 - uTime*.27 + i*4.)*1.8*t); }
+      void main(){ vS = aS; vB = aB; vK = aB.y < .5 ? uK.x : aB.y < 1.5 ? uK.y : uK.z; vec3 c = position, q; float d0 = distance(cameraPosition.xz, position.xz);
+        if (aB.x < 1.5) { float t = aS.y; q = c + axis(t, aB.y); vec3 tg = normalize(axis(t + .01, aB.y) - axis(t - .01, aB.y)), r = normalize(cross(tg, cameraPosition - q)); float w = aB.x < .5 ? 1.7 + 8.*t + 9.*smoothstep(.7,1.,t) : max(.5, d0*.0062)*(1. - .4*t);
+            if (aB.x > .5) { q += r*sin(t*22. - uTime*1.1 + aB.y*3.)*.6*smoothstep(0.,.3,t); } q += r*aS.x*w; }
+        else if (aB.x < 2.5) { q = c + axis(aS.z, aB.y); if (aS.z < .5) q.y -= 1.5; vec3 f = normalize(cameraPosition - q), r = normalize(vec3(f.z, 0., -f.x)), up = cross(f, r); q += (r*aS.x*(aS.z > .5 ? 1.35 : 1.) + up*aS.y*(aS.z > .5 ? .62 : 1.))*aB.z; }
+        else { float t = fract(aS.z + uTime*(.07 + .05*fract(aS.z*17.))), an = aS.z*61. + uTime*1.3; q = c + axis(t*.62, aB.y) + vec3(cos(an), 0., sin(an))*(.5 + 3.2*t)*fract(aS.z*7.3); vec3 f = normalize(cameraPosition - q), r = normalize(vec3(f.z, 0., -f.x)); q += (r*aS.x + cross(f, r)*aS.y*1.5)*max(.045, d0*.0016)*(1. - .5*t); vS.z = t; }
+        vD = distance(q, cameraPosition); vF = 1. - exp(-pow(vD*uDens*.6, 1.4)); gl_Position = projectionMatrix*viewMatrix*vec4(q, 1.); if (vK < .004) gl_Position = vec4(2.,2.,2.,1.); }`,
+    fragmentShader: `varying vec3 vS, vB; varying float vD, vK, vF; uniform float uTime; uniform vec3 uFogC;
+      float h2(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); } float n2(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); } float fb(vec2 p){ return n2(p)*.5+n2(p*2.03+7.)*.27+n2(p*4.1+3.)*.15+n2(p*8.3)*.08; }
+      void main(){ float x = vS.x, near = smoothstep(2.5, 9., vD);
+        if (vB.x < .5) { float t = vS.y, h = t*${HIGH.toFixed(1)}, w = 1.7 + 8.*t + 9.*smoothstep(.7,1.,t); vec2 q = vec2(x*w*.2 + vB.y*9., h*.13 - uTime*.42); q.x += (n2(vec2(h*.1 - uTime*.2, vB.y*5.)) - .5)*1.6; float n = fb(q), n1 = fb(q*vec2(1.9,2.1) + vec2(4., -uTime*.3));
+            float body = 1. - x*x; float a = smoothstep(.02, .42, body*1.05 - (1. - n)*.95 + .12)*smoothstep(0.,.035,t)*smoothstep(1.,.8,t); a *= mix(.96, .72, t); a *= smoothstep(0., .22, t - (1. - vK)*1.25 + .22)*min(1., vK*1.6);
+            float lit = smoothstep(.75, .25, n1); vec3 c = mix(vec3(.013,.010,.009), uFogC*.36, .18 + .5*t*n1); c += vec3(.95,.15,.022)*(exp(-h*.15)*(.2 + 1.05*lit) + .20*exp(-h*.035)*lit*lit)*(.85 + .15*sin(uTime*3.1 + vB.y*2.)); c += vec3(.5,.085,.014)*smoothstep(.7,.95,t)*lit*.5; c = mix(c, uFogC, vF*.42); a *= near*(1. - .22*vF); gl_FragColor = vec4(c*a, a); return; }
+        if (vB.x < 1.5) { float t = vS.y, h = t*${HIGH.toFixed(1)}, xx = x + (n2(vec2(h*.5 - uTime*2.6, vB.y*3.)) - .5)*1.1, n = n2(vec2(h*.42 - uTime*3.1, vB.y*7.)), n1 = n2(vec2(h*2.3 - uTime*8., xx*2.6 + vB.y*3.)); float a = pow(max(1. - abs(xx)*1.7, 0.), 1.3)*smoothstep(0., .25, 1. - abs(x))*smoothstep(.46,.78, n*.5 + n1*.55 + .12*(1. - t*2.4))*(.35 + .9*smoothstep(.35,.75, n2(vec2(h*6. - uTime*11., xx*5.))))*smoothstep(0.,.02,t)*smoothstep(.66,.25,t); gl_FragColor = vec4(mix(vec3(2.4,.5,.065), vec3(1.5,.18,.022), smoothstep(0.,.5,t))*a*vK*vK*near*(1. - .55*vF), 0.); return; }
+        if (vB.x < 2.5) { float r = length(vS.xy); if (r > 1.) discard; float n = fb(vS.xy*2.2 + vec2(-uTime*.12, vB.y*8.)); float f = pow(1. - r, 1.7)*(vS.z > .5 ? smoothstep(.22,.7,n + .25*(1. - r)) : .8); vec3 c = vS.z > .5 ? vec3(.62,.115,.017) : vec3(.55,.115,.018); gl_FragColor = vec4(c*f*vK*(.85 + .15*sin(uTime*2.3 + vB.y))*near*(1. - .45*vF), 0.); return; }
+        float s = smoothstep(1., .2, length(vS.xy))*smoothstep(0.,.05,vS.z)*smoothstep(1.,.55,vS.z); gl_FragColor = vec4(vec3(3.2,.85,.12)*s*vK*near*(1. - .5*vF), 0.); }` });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.name = 'totem beacons'; ctx.root.add(mesh);
+  const K = [1, 1, 1]; ctx.onUpdate((dt, time, q) => { let any = 0; for (let i = 0; i < T.length; i++) { K[i] = T[i].broken ? Math.max(0, K[i] - dt / 1.8) : Math.min(1, K[i] + dt / 2.5); any += K[i]; } u.uK.value.fromArray(K); const f = ctx.scene.fog; if (f) { u.uFogC.value.copy(f.color); u.uDens.value = f.density; } mesh.visible = any > 0 && q.z < -112 && q.z > -350; });
+}

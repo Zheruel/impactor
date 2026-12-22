@@ -53,9 +53,11 @@ function groundMaterial() {
         float big = mix(1., .55+.45*n1+.35*n2, .75); A *= big; // broad tonal variation
         hell = smoothstep(.3,.75, W.z+(n3-.5)*.5+(n1-.5)*.3)*lessPud; if (hell > .01) { vec3 ca, cn; lay(a_cliff,n_cliff,P,.31,mk,ca,cn); float cl = dot(ca,LUM)*19.; A = mix(A, mix(vec3(.036,.030,.025)*(.55+cl*.5), vec3(.066,.055,.043)*(.75+cl*.28), smoothstep(.4,.8,n2*.6+n3*.4)), hell*.92); if (rockW < .02) { gN = mix(gN, vec3(cn.x,0.,cn.y)*.85, hell); gR = mix(gR, cn.z*.9, hell); } hot = hell*smoothstep(.42,.12,cl)*smoothstep(.62,.9,W.z+(n2-.5)*.7)*smoothstep(26.,6.,vd)*(1.-rockW); }
         A *= mix(1., .55, clamp(rut,0.,1.)); 
+        // the open floors one fights on: skin of dry mud, blown ash where it burnt. Paler than any hide, so that dark bodies read as shapes on it
+        float pale = smoothstep(-46.,-56.,vPP.z)*step(-287.,vPP.z)*(1.-rockW)*smoothstep(.86,.96,pn.y)*mix(.6,1.,step(vPP.z,-150.)); if (pale > .01) { float pt = n2*.6 + n3*.25 + n1*.2; pale *= (.58 + .42*smoothstep(.38,.62,pt))*(1.-.6*mossK)*(1.-.35*leaf); vec3 dust = mix(vec3(.215,.188,.146), vec3(.2,.186,.165), hell)*clamp(.35 + .62*hA, .45, 1.5); A = mix(A, dust, pale*.8*(1.-hot)); }
         // standing water: low, level ground first, then ruts
         float lev = smoothstep(.955,.992,pn.y); float hh = .5*n1 + .32*n2 + .18*n3; float lvl = W.w*.6*(1.-hell*.7) + uRain*.42 + max(rut,0.)*.34; gPud = lev*smoothstep(.0,.13, lvl - hh*1.12 - (hA-.8)*.05)*step(.001,uRain)*(1.-rockW); float damp = lev*smoothstep(-.32,.05, lvl - hh*1.12);
-        float wet = uRain*(.55+.45*smoothstep(-.1,.7,pn.y)); A *= mix(1., .62, wet)*mix(1.,.7,damp); A *= vX.z*mix(vec3(1.95,1.78,1.46), vec3(1.42,1.33,1.12), hell); gAO = vX.z; A = mix(A, A*vec3(.35,.32,.28), gPud);
+        float wet = uRain*(.55+.45*smoothstep(-.1,.7,pn.y))*(1.-.5*pale); A *= mix(1., .62, wet)*mix(1.,.7,damp); A *= vX.z*mix(vec3(1.95,1.78,1.46), vec3(1.42,1.33,1.12), hell); gAO = vX.z; A = mix(A, A*vec3(.35,.32,.28), gPud);
         gR = mix(gR, min(gR,.66), wet*.8); gR = mix(gR, max(gR*.8, .42), damp*.8*(1.-gPud)); 
         // rain rings on open water close by
         vec2 rg = vec2(0.); if (gPud > .3 && vd < 16.) { for (int k = 0; k < 2; k++) { vec2 c = P*(2.2+float(k)*1.3) + float(k)*7.3; vec2 id = floor(c); float t = fract(uTime*(.9+hash(id+3.)*.6) + hash(id)); vec2 o = c - id - (.3+.4*vec2(hash(id+1.),hash(id+2.))); float d = length(o); float w = sin((d - t*.42)*46.)*smoothstep(.08,.0,abs(d-t*.42))*(1.-t); rg += o/max(d,.01)*w; } rg *= .05*smoothstep(14.,5.,vd); }

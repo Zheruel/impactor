@@ -1,6 +1,6 @@
 // Gameplay data for the four southern zones: triggers, spawn points, ledges, checkpoints, pickups, secrets.
 import * as THREE from 'three';
-import { southY, POCKETS } from '../plan.js';
+import { southY, POCKETS, NOOKS } from '../plan.js';
 const V = THREE.Vector3, B = (a, b, c, d, y0 = -30, y1 = 40) => new THREE.Box3(new V(a, y0, c), new V(b, y1, d)), P = (x, z) => new V(x, southY(x, z) + 0.02, z);
 export function buildPlay(ctx) {
   const pts = (L) => L.map(([x, z]) => P(x, z));
@@ -12,6 +12,7 @@ export function buildPlay(ctx) {
   };
   Object.assign(ctx.zones, Z);
   for (const [, c, r] of POCKETS) { const y = southY(c[0], c[1]); ctx.secrets.push(new THREE.Box3(new V(c[0] - r * 0.75, y - 2, c[1] - r * 0.75), new V(c[0] + r * 0.75, y + 4, c[1] + r * 0.75))); } ctx.secrets.push(B(-46, -40, -217, -209, southY(-49, -212) - 1, southY(-49, -212) + 1.9));
+  for (const n of NOOKS) { const [x, z] = n.c, y = southY(x, z), r = (n.r - 1.2) * 0.9; ctx.secrets.push(new THREE.Box3(new V(x - r, y - 1, z - r), new V(x + r, y + 2.8, z + r))); }
   const put = (type, L) => { for (const [x, z] of L) ctx.pickups.push({ type, pos: P(x, z) }); };
-  put('health', [[-20, -25], [25, -22], [37, -115], [-60, -88], [-38, -128], [-88, -206], [-10, -236], [88, -228], [20, -282], [-64, -314], [47, 13], [66, -127], [-81, -329]]); put('armor', [[29, 0], [60, -88], [-56, -100], [-30, -185], [36, -236], [-76, -268], [-28, -326], [-82, -106], [-102, -193]]); put('shells', [[8, -30], [20, -60], [-30, -60], [6, -160], [-62, -183], [68, -187], [-58, -238], [0, -272], [-18, -294], [-50, -312]]);
+  put('health', [[-20, -25], [25, -22], [37, -115], [-60, -88], [-38, -128], [-88, -206], [-10, -236], [88, -228], [20, -282], [-64, -314], [47, 13], [66, -127], [-81, -329], [102.6, -264.6], [-46, -345.4]]); put('armor', [[16.9, -119.1], [-65.6, -117.4], [102.8, -261.6], [29, 0], [60, -88], [-56, -100], [-30, -185], [36, -236], [-76, -268], [-28, -326], [-82, -106], [-102, -193]]); put('shells', [[8, -30], [20, -60], [-30, -60], [6, -160], [-62, -183], [68, -187], [-58, -238], [0, -272], [-18, -294], [-50, -312], [18.4, -119.6], [-64, -116.2], [-48.2, -344]]);
 }
