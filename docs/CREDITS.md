@@ -228,3 +228,5 @@ All of `public/tex/intro2/` (`orrun`, `canopy`, `wound`, `leaves`, `storm`, `fro
 ## Flora kit
 
 `public/tex/flora/`: `leaf_a.webp` + `leaf_n.webp` (atlas of leaves, ivy, hanging moss, litter, stones: colour, alpha, normals, roughness, translucency), `bark_*`, `carpet_*` (moss), `meat_*` (raw muscle), `fall.webp`, `lava.webp`. All were generated for this game with an image model (prompts in `tools/flora/prompts`); normals, roughness and translucency are derived from them, stems and stones are computed. No third-party files.
+
+`docs/target/*.jpg`: mood pictures generated for this game with an image model. They are not part of the game.
