@@ -35,7 +35,7 @@ export class Director {
     const g = this.g, c = this.cfg; this.active = false; this.done.add(this.zone); if (this.zone === 'throne') return; g.audio.intensity(0); if (c.gate) this.gate(c.gate, true); if (c.mode !== 'march') { g.audio.sfx('waveClear'); g.hitstop(0.05); g.slowmo(0.35, 0.8); g.ui.banner('AREA CLEAR', '', 1.6); }
   }
   /** Stragglers must never hide or hold up a fight. */
-  _rescue(dt, alive) { const g = this.g, c = this.cfg, march = c.mode === 'march'; for (const e of [...g.enemies.list]) { if (e.dead || e.boss || e.perch || !e.active || e.state === 'held') continue; if (march && e.dist > 85) { e.remove(); continue; } if (alive > 3 || this.queue.length || march) continue; e.lost = e.los ? 0 : (e.lost || 0) + dt; if (e.lost > 9) { e.lost = 0; const s = this.spot(e.type); e.pos.copy(s); e.vel.set(0, 0, 0); g.fx.spawn(s, 1); } } }
+  _rescue(dt, alive) { const g = this.g, c = this.cfg, march = c.mode === 'march'; for (const e of [...g.enemies.list]) { if (e.dead || e.boss || e.perch || !e.active || e.state === 'held') continue; if (march && e.dist > 85) { e.remove(); continue; } if (alive > 3 || this.queue.length || march) continue; e.lostT = e.los ? 0 : (e.lostT || 0) + dt; if (e.lostT > 9) { e.lostT = 0; const s = this.spot(e.type); e.pos.copy(s); e.vel.set(0, 0, 0); g.fx.spawn(s, 1); } } }
   /** State for a restart at the start of a zone. */
   restore(name) { const i = ORDER.indexOf(name), g = this.g; this.done = new Set(ORDER.slice(0, i)); this.clearState(); this.zone = null; for (const [j, z] of ORDER.entries()) { const c = ZONES[z]; if (c.gate) this.gate(c.gate, j < i, true); } for (const t of g.world.totems || []) t.restore?.(); g.combat.resetProps(); }
   update(dt) {
