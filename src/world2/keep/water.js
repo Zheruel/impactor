@@ -1,0 +1,23 @@
+// Black water of the crypt with a true mirror image (rendered only while the player is down there).
+import * as THREE from 'three';
+import { G } from '../../render/materials.js';
+import { lit } from './light.js';
+const V = THREE.Vector3;
+export function createWater({ x0, x1, z0, z1, y, size = 512, coarse = () => {} }) {
+  const rt = new THREE.WebGLRenderTarget(size, Math.round(size * 0.5625), { type: THREE.HalfFloatType, samples: 0 }), cam = new THREE.PerspectiveCamera(), texM = new THREE.Matrix4(), n = new V(0, 1, 0), pl = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4(), view = new V(), rot = new THREE.Matrix4(), look = new V(), tgt = new V(), rp = new V(0, y, 0), cp = new V();
+  const mat = new THREE.MeshStandardMaterial({ color: 0x050605, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.93 }), u = { tMir: { value: rt.texture }, uTexM: { value: texM }, uTime: G.uTime, uMir: { value: 1 } };
+  mat.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n varying vec4 vMir; varying vec2 vXZ; uniform mat4 uTexM;').replace('#include <fog_vertex>', '#include <fog_vertex>\n { vec4 wp = modelMatrix*vec4(position,1.); vMir = uTexM*wp; vXZ = wp.xz; }');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n varying vec4 vMir; varying vec2 vXZ; uniform sampler2D tMir; uniform float uTime, uMir; vec2 wDn;
+      float wh(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); } float wn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y); } float wf(vec2 p){ return wn(p*1.1+uTime*vec2(.11,.07))*.6 + wn(p*2.7-uTime*vec2(.09,.13))*.3 + wn(p*6.1+uTime*.17)*.1; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n { float e = .06, h0 = wf(vXZ); wDn = vec2(wf(vXZ+vec2(e,0.))-h0, wf(vXZ+vec2(0.,e))-h0)/e*.055; normal = normalize((viewMatrix*vec4(-wDn.x,1.,-wDn.y,0.)).xyz); }`)
+      .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float fr = .025 + .975*pow(1.-saturate(dot(normal,V)), 5.); vec2 mu = vMir.xy/vMir.w - wDn*.55; vec3 m = texture2D(tMir, clamp(mu, vec2(.002), vec2(.998))).rgb; float scum = smoothstep(.62,.8, wn(vXZ*.7)*.6 + wn(vXZ*3.1)*.4); outgoingLight = outgoingLight*.55 + m*fr*1.25*uMir*(1.-scum*.6); outgoingLight += vec3(.012,.011,.008)*scum*(kWarm+kCold); diffuseColor.a = mix(.8, 1., clamp(fr*2.5 + scum*.5, 0., 1.)); }\n #include <opaque_fragment>`); };
+  mat.customProgramCacheKey = () => 'keep-water'; lit(mat); const mesh = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0, 1, 1).rotateX(-Math.PI / 2), mat); mesh.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); mesh.renderOrder = 2; mesh.name = 'keep:water'; mesh.receiveShadow = false; mesh.updateMatrixWorld(true); let busy = false; const skip = [];
+  mesh.onBeforeRender = (R, scene, camera) => {
+    if (busy || !camera.isPerspectiveCamera) return; cp.setFromMatrixPosition(camera.matrixWorld); if (cp.y < y) return; busy = true;
+    view.subVectors(rp.set(cp.x, y, cp.z), cp).reflect(n).negate().add(rp); rot.extractRotation(camera.matrixWorld); look.set(0, 0, -1).applyMatrix4(rot).add(cp); tgt.subVectors(rp, look).reflect(n).negate().add(rp); cam.position.copy(view); cam.up.set(0, 1, 0).applyMatrix4(rot).reflect(n); cam.lookAt(tgt); cam.near = camera.near; cam.far = 90; cam.updateMatrixWorld(); cam.projectionMatrix.copy(camera.projectionMatrix);
+    texM.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+    pl.setFromNormalAndCoplanarPoint(n, rp).applyMatrix4(cam.matrixWorldInverse); clip.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const p = cam.projectionMatrix; q.x = (Math.sign(clip.x) + p.elements[8]) / p.elements[0]; q.y = (Math.sign(clip.y) + p.elements[9]) / p.elements[5]; q.z = -1; q.w = (1 + p.elements[10]) / p.elements[14]; clip.multiplyScalar(2 / clip.dot(q)); p.elements[2] = clip.x; p.elements[6] = clip.y; p.elements[10] = clip.z + 1; p.elements[14] = clip.w;
+    const t = R.getRenderTarget(), sh = R.shadowMap.autoUpdate, ac = R.autoClear; skip.length = 0; for (const o of scene.children) if (o.visible && (o.isPoints || o.renderOrder >= 5)) { o.visible = false; skip.push(o); } mesh.visible = false; coarse(true); R.shadowMap.autoUpdate = false; R.autoClear = true; R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(t); R.shadowMap.autoUpdate = sh; R.autoClear = ac; mesh.visible = true; coarse(false); for (const o of skip) o.visible = true; busy = false;
+  };
+  return mesh;
+}
