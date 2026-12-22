@@ -2,6 +2,7 @@
 // directional oil paint (anisotropic Kuwahara) -> bloom, god rays -> figure/ground separation, tone, grade.
 import * as THREE from 'three';
 import { SUN_DIR, G } from './materials.js';
+import { LENS, LENS_GLSL } from '../fx/lens.js';
 const VS = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const pass = (uniforms, fs, extra = {}) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader: `varying vec2 vUv;\n${fs}`, depthTest: false, depthWrite: false, ...extra });
 const U = (value = null) => ({ value });
@@ -91,18 +92,19 @@ export class Post {
     this.sepA = pass({ t: U(), tM: U(), px: U(new THREE.Vector2()) }, /* glsl */`uniform sampler2D t,tM; uniform vec2 px; void main(){ vec4 s=vec4(0.); for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec2 u=vUv+(vec2(x,y)-1.5)*2.*px; vec3 c=texture2D(t,u).rgb; float l=dot(c,vec3(.3,.55,.15)); l=l/(1.+l); float a=texture2D(tM,u).a, m=a>=0.?clamp((1.-a)*1.25,0.,1.):0.; s+=vec4(l*(1.-m),1.-m,l*m,m); } gl_FragColor=s/16.; }`);
     this.sepB = pass({ t: U(), px: U(new THREE.Vector2()) }, /* glsl */`uniform sampler2D t; uniform vec2 px; void main(){ vec4 s=vec4(0.); float w=0.; for(int i=-4;i<=4;i++){ float x=float(i), g=exp(-x*x*.21); s+=texture2D(t,vUv+px*x)*g; w+=g; } gl_FragColor=s/w; }`);
 
-    this.final = pass({ ...cam, t: U(), tB: U(), tR: U(), tA: U(), tM: U(), tS: U(), tH: U(), sunK: U(0), res: U(new THREE.Vector2()), time: U(0), bloom: U(1), rays: U(1), clarity: U(1), exposure: U(1), damage: U(0), radial: U(0), aberration: U(0), desat: U(0), flash: U(0), flashColor: U(this.p.flashColor), lowHealth: U(0), fade: U(0), rage: U(0), warmth: U(1), separation: U(1), shimmer: U(1) }, /* glsl */`
+    this.final = pass({ ...cam, tLens: LENS.t, lensK: LENS.k, t: U(), tB: U(), tR: U(), tA: U(), tM: U(), tS: U(), tH: U(), sunK: U(0), res: U(new THREE.Vector2()), time: U(0), bloom: U(1), rays: U(1), clarity: U(1), exposure: U(1), damage: U(0), radial: U(0), aberration: U(0), desat: U(0), flash: U(0), flashColor: U(this.p.flashColor), lowHealth: U(0), fade: U(0), rage: U(0), warmth: U(1), separation: U(1), shimmer: U(1) }, /* glsl */`
+      ${LENS_GLSL.uniforms}
       uniform sampler2D t,tB,tR,tA,tM,tS,tH; uniform vec3 flashColor; uniform vec2 res; uniform float sunK,time,bloom,rays,clarity,exposure,damage,radial,aberration,desat,flash,lowHealth,fade,rage,warmth,separation,shimmer;
       ${DEPTH} ${NOISE} const vec3 LUM=vec3(.3,.55,.15);
       vec3 tone(vec3 x){ float l=max(x.r,max(x.g,x.b)); vec3 a=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); float m=(l*(2.51*l+.03))/(l*(2.43*l+.59)+.14); vec3 b=x*(m/max(l,1e-4)); return clamp(mix(a,b,.55),0.,1.); }
-      void main(){ vec2 c=vUv-.5; float r2=dot(c,c); vec4 G=texture2D(tA,vUv); { float d=texture2D(tD,vUv).r; G.a=d<ARMS?1.:0.; G.b=d<ARMS?lin(d/ARMS,uV):lin(d,uS); } vec2 uv=vUv;
+      void main(){ vec2 c=vUv-.5; float r2=dot(c,c); vec4 G=texture2D(tA,vUv); { float d=texture2D(tD,vUv).r; G.a=d<ARMS?1.:0.; G.b=d<ARMS?lin(d/ARMS,uV):lin(d,uS); } vec2 uv=vUv; ${LENS_GLSL.shift}
         if(shimmer>0.&&G.a<.5){ vec3 q=texture2D(tH,vUv-vec2(0.,.045)).rgb; float ht=smoothstep(.12,1.1,q.r)*smoothstep(1.4,2.6,q.r/max(q.b,.02))*smoothstep(1.5,9.,G.b); if(ht>.01) uv+=(vec2(n2(vec2(vUv.x*70.,vUv.y*46.-time*3.4)),n2(vec2(vUv.x*70.+9.,vUv.y*46.-time*3.4)))-.5)*vec2(.0036,.0022)*ht*shimmer; }
         float ab=aberration*4.*r2+(damage*.006+radial*.01)*(1.+3.*r2); vec3 col;
         if(radial>.002){ col=vec3(0.); float j=h(gl_FragCoord.xy); for(int i=0;i<10;i++){ float k=1.-radial*.11*(float(i)+j)/10.*smoothstep(.0,.35,r2*1.8); vec2 u=.5+c*k; col+=vec3(texture2D(t,u+c*ab).r,texture2D(t,u).g,texture2D(t,u-c*ab).b); } col/=10.; }
         else if(ab>.0004) col=vec3(texture2D(t,uv+c*ab).r,texture2D(t,uv).g,texture2D(t,uv-c*ab).b); else col=texture2D(t,uv).rgb;
         { vec2 q=1./res; vec3 a=texture2D(t,uv+vec2(q.x,0.)).rgb+texture2D(t,uv-vec2(q.x,0.)).rgb+texture2D(t,uv+vec2(0.,q.y)).rgb+texture2D(t,uv-vec2(0.,q.y)).rgb; vec2 w=q*6.; vec3 b=texture2D(t,uv+w).rgb+texture2D(t,uv-w).rgb+texture2D(t,uv+vec2(w.x,-w.y)).rgb+texture2D(t,uv+vec2(-w.x,w.y)).rgb;
           float l0=dot(col,LUM)+.01, l1=dot(a,LUM)*.25+.01, l2=dot(b,LUM)*.25+.01; float s=pow(clamp(l0/l1,.4,2.5),.75*clarity)*pow(clamp(l0/l2,.35,2.8),.32*clarity); col*=clamp(s,.5,mix(1.28,1.04,smoothstep(10.,30.,G.b)*(1.-G.a))); } // cuts dark lines deeper than it lifts bright ones, so edges never turn into pale outlines
-        col+=texture2D(tB,uv).rgb*bloom*.13; if(sunK>0.) col+=texture2D(tR,vUv).rgb*vec3(.8,.9,1.)*rays*sunK*.017; col*=exposure;
+        col+=texture2D(tB,uv).rgb*bloom*.13; if(sunK>0.) col+=texture2D(tR,vUv).rgb*vec3(.8,.9,1.)*rays*sunK*.017; ${LENS_GLSL.tint} col*=exposure;
         // Figure and ground: push an enemy and the patch of world behind it apart in value.
         float mob=texture2D(tM,uv).a; mob=mob>=0.?clamp((1.-mob)*1.25,0.,1.):0.;
         { vec4 S=texture2D(tS,vUv); float far=smoothstep(3.,14.,G.b), near=1.-exp(-S.a*mix(4.,9.,far)); if(separation>0.&&near>.02&&G.a<.5){ float bg=S.r/max(S.g,.02), en=S.b/max(S.a,.004); float s=clamp((en-bg)*5.+mix(.75,-.75,smoothstep(.3,.55,bg)),-1.,1.); col*=exp2(separation*s*mix(-.7*near*mix(.3,1.,far), .3+.55*far+.3*warmth, mob)); } }

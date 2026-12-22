@@ -42,16 +42,16 @@ export function createHud() {
   // ---- crosshair
   const cross = h('cross'), sets = {}; let cur = null;
   for (const id in CROSS) { const c = CROSS[id], g = h('cx cx-' + id), arms = c.arms.map(([a, p]) => { const e = box('-4 -20 40 40', 40, 40, 'arm', P([p])), r = a * Math.PI / 180; g.append(e); return { e, x: Math.cos(r), y: Math.sin(r), a }; }); g.append(box('-10 -10 20 20', 20, 20, 'dot', P(c.dot))); cross.append(g); sets[id] = { ...c, g, arms, last: -1 }; }
-  const guard = box('-80 -80 160 160', 160, 160, 'guard', ...[-1, 1].map((s) => P(solid([-0.5, -0.25, 0, 0.25, 0.5].map((t) => { const q = (r, o) => [Math.cos(t + o) * r * s, Math.sin(t + o) * r]; return claw([[...q(52, -0.1), 6], [...q(57, 0), 5], [...q(65, 0.12), 0]]); })))));
-  const hm = {}, X = (len, w, inr) => [45, 135, 225, 315].map((a) => claw([[...polar(a, inr), 0], [...polar(a, inr + len * 0.3), w], [...polar(a, inr + len), 0]]));
+  const guard = box('-80 -80 160 160', 160, 160, 'guard', ...[-1, 1].map((s) => P([claw(Array.from({ length: 13 }, (_, i) => { const t = (i / 12 - 0.5) * 1.1; return [Math.cos(t) * 54 * s, Math.sin(t) * 54, 3]; }))])));
+  const hm = {}, X = (len, w, inr) => [45, 135, 225, 315].map((a) => claw([[...polar(a, inr), w * 0.7], [...polar(a, inr + len * 0.8), w * 0.7]]));
   const sh = rng(5), bits = Array.from({ length: 8 }, (_, i) => { const [x, y] = polar(i / 8 * 360 + sh() * 40, sh.range(26, 37)); return rock(x, y, sh.range(1.6, 3.4), sh.range(1.2, 2.2), 5, i + 2, 0.4); });
   for (const [k, ...ps] of [['hit', P(X(11, 2.8, 9))], ['armor', P([45, 135, 225, 315].map((a) => claw([[...polar(a, 13, -7), 0], [...polar(a, 17), 3.4], [...polar(a, 13, 7), 0]])))], ['crit', P(X(17, 4.6, 8)), P(X(7, 1.6, 29))], ['kill', P(X(28, 6, 8)), P(bits, { class: 'bits' })]]) { hm[k] = box('-50 -50 100 100', 100, 100, 'hm hm-' + k, ...ps); cross.append(hm[k]); }
   // rapid kills: one notch per kill on an arc under the crosshair, and a word from two up
-  const pips = Array.from({ length: 9 }, (_, i) => P([claw([[...polar(90 + (4 - i) * 9, 47), 0], [...polar(90 + (4 - i) * 9, 51), 4.4], [...polar(90 + (4 - i) * 9, 60), 0]])], { class: 'pip' })), tally = box('-80 -80 160 160', 160, 160, 'tallyk', ...pips), mword = h('mword'), mwords = MULTI.map(([, t]) => text(t, { size: 13, face: 'head', track: 12 }));
+  const pips = Array.from({ length: 9 }, (_, i) => P([claw([[...polar(90 + (4 - i) * 7, 48), 3], [...polar(90 + (4 - i) * 7, 55), 3]])], { class: 'pip' })), tally = box('-80 -80 160 160', 160, 160, 'tallyk', ...pips), mword = h('mword'), mwords = MULTI.map(([, t]) => text(t, { size: 13, face: 'head', track: 12 }));
   cross.append(guard, tally, mword);
 
   // ---- parry
-  const ring = (n, r, w, l) => Array.from({ length: n }, (_, i) => { const t = i / n * 360, k = 180 / n; return claw([[...polar(t - k * 0.9, r), 1.4], [...polar(t, r + w * 0.5), w], [...polar(t + k * 1.6, r + l), 0]]); });
+  const ring = (n, r, w, l) => Array.from({ length: n }, (_, i) => { const t = i / n * 360, k = 180 / n; return claw([[...polar(t - k * 0.7, r + w * 0.5), w * 0.6], [...polar(t, r + w * 0.5), w * 0.6], [...polar(t + k * 0.7, r + w * 0.5), w * 0.6]]); });
   const ringA = box('-120 -120 240 240', 240, 240, 'pring', P(ring(18, 80, 8, 26))), ringB = box('-120 -120 240 240', 240, 240, 'pring two', P(ring(28, 92, 4, 22))), pflash = h('pflash'), ptxt = h('ptxt', text('PERFECT', { size: 17, face: 'head', track: 14 })), parry = h('parry', pflash, ringB, ringA, ptxt);
 
   // ---- bottom left: shield medallion with its charge ring, health, armour, melee charges
