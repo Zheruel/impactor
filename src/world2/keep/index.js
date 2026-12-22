@@ -17,12 +17,13 @@ import { buildZones } from './zones.js';
 import { Pillars } from './breakables.js';
 import { createWater, createShallows } from './water.js';
 import { damp } from '../../core/util.js';
+import { seal } from './seal.js';
 import { SUN_DIR } from '../../render/materials.js';
 export async function buildKeep(ctx, onProgress = () => {}) {
   const times = {}; let mark = performance.now(); const lap = (n, k) => { times[n] = Math.round(performance.now() - mark); mark = performance.now(); onProgress(k); };
   defineMats(ctx.mats); if (!ctx.flora) await loadFlora(ctx); const B = new Temple(ctx), own = { all: B.occs.all }; B.shadowMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
   await Promise.all([loadVolume(), B.props.load(['rock_07', 'rock_09', 'rock_moss_set_01'], { mud: 0 })]); lap('load', 0.1);
-  await buildJaws(B, ctx); lap('jaws', 0.3); await buildPyramid(B, ctx); lap('pyramid', 0.4); await buildHall(B, ctx); lap('hall', 0.55); await buildVault(B, ctx); lap('vault', 0.68); await buildTerraces(B, ctx); lap('terraces', 0.78); await buildCrater(B, ctx); lap('crater', 0.84); plantNooks(B, { max: 800, corrupt: (x, y, z) => (z > -431 ? 0.6 * Math.max(0, (-398 - z) / 32) : z > -511 ? 0.5 : z > -561 ? 0.8 : z > -604 ? 0.45 : 0.9) }); lap('nooks', 0.86); buildPortals(B, ctx); buildZones(ctx); const pillars = new Pillars(B, ctx); ctx.breakables.push(...pillars.items); lap('data', 0.9);
+  await buildJaws(B, ctx); lap('jaws', 0.3); await buildPyramid(B, ctx); lap('pyramid', 0.4); await buildHall(B, ctx); lap('hall', 0.55); await buildVault(B, ctx); lap('vault', 0.68); await buildTerraces(B, ctx); lap('terraces', 0.78); await buildCrater(B, ctx); lap('crater', 0.84); plantNooks(B, { max: 800, corrupt: (x, y, z) => (z > -431 ? 0.6 * Math.max(0, (-398 - z) / 32) : z > -511 ? 0.5 : z > -561 ? 0.8 : z > -604 ? 0.45 : 0.9) }); lap('nooks', 0.86); buildPortals(B, ctx); buildZones(ctx); if (!globalThis.NOSEAL) seal(ctx.col); const pillars = new Pillars(B, ctx); ctx.breakables.push(...pillars.items); lap('data', 0.9);
   await ctx.tick(); B.M.finish(ctx.root, ctx.mats); lap('meshes', 0.95); B.props.finish(); for (const S of B.props.sets) lit(S.mesh.material); lap('props', 0.97);
   // shadows are cast by the plain light blockers, one mesh per zone
   const proxies = {}; for (const k in B.occs) { if (!B.occs[k].n) continue; const g = B.occs[k].build(); g.computeBoundingSphere(); B.occs[k] = g; const m = new THREE.Mesh(g, B.shadowMat); m.castShadow = true; m.frustumCulled = true; m.name = `keep:shadow:${k}`; m.matrixAutoUpdate = false; m.renderOrder = -20; ctx.root.add(m); proxies[k] = m; }

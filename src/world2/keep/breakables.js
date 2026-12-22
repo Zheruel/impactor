@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { Mason } from './stone.js';
 import { column } from './temple.js';
-import { rng, TAU } from '../../core/util.js';
+import { rng, TAU, clamp } from '../../core/util.js';
 import { PILLARS, C } from './layout.js';
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export class Pillars {

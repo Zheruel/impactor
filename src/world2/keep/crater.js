@@ -3,11 +3,10 @@ import * as THREE from 'three';
 import { floorMap, mat4 } from './temple.js';
 import { noise3, ridge3, smoothstep, lerp, rng, clamp } from '../../core/util.js';
 import { makePaint } from './paint.js';
-import { C, LAVA, SPLIT } from './layout.js';
+import { C, LAVA, SPLIT, cres, foot } from './layout.js';
 const PI = Math.PI, TAU = PI * 2, GATE = PI / 2, NORTH = PI * 1.5, Y = C.y, dA = (a, b) => Math.abs(((a - b + PI * 5) % TAU) - PI), hash = (a, b) => Math.abs(Math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1;
 const at = (a, R) => [Math.cos(a) * R, C.z + Math.sin(a) * R], pol = (x, z) => [Math.atan2(z - C.z, x), Math.hypot(x, z - C.z)];
-/** 1 along the chasm in the north, 0 where the floor meets the cliff. */
-const cres = (a) => smoothstep(1.08, 0.62, dA(a, NORTH)), foot = (a) => lerp(34.6, 41, cres(a)) + 0.9 * noise3(Math.cos(a) * 6, 2, Math.sin(a) * 6), BED = 2.8, CELLAR = BED + 1.4;
+const BED = 2.8, CELLAR = BED + 1.4;
 /** Cliff height at angle a: 15 to 25 m, lowest in the north-east, where the burning temple shows. */
 const rimH = (a) => clamp(19.5 + 6 * noise3(Math.cos(a) * 1.9 + 3, 1, Math.sin(a) * 1.9) + 2.2 * noise3(Math.cos(a) * 6, 4, Math.sin(a) * 6), 15.5, 25) - 7 * smoothstep(0.75, 0.34, dA(a, NORTH + 0.42)) - 3 * smoothstep(0.5, 0.2, dA(a, GATE));
 /** Cliff profile: metres behind the foot, share of the height. Three broken shelves. */
