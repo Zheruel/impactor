@@ -136,7 +136,7 @@ export function painted({ tex = 'rock', color = 0xffffff, native = null, rough =
           if (uDissolve > 0.) totalEmissiveRadiance += vec3(1.,.25,.04)*4.*smoothstep(.08,0.,pTone*1.2-(uDissolve*1.2-.05)); }`)
       .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vViewPosition); float nv = saturate(dot(normal,V)); outgoingLight *= mix(1., .35+.65*pCav, .55*(1.-pPud));
           float side = smoothstep(-.35,.75,dot(normal,normalize(mat3(viewMatrix)*uSunDir))), upw = (transpose(mat3(viewMatrix))*normal).y; outgoingLight += uRimColor*uRim*uRimPower*pow(1.-nv,4.)*side*(.05+diffuseColor.rgb)*${world ? '.35' : '1.1'}*pCav;
-          if (uEdge > .001) { float dk = smoothstep(3.,24.,length(vViewPosition)); outgoingLight += uRimColor*uEdge*pow(1.-nv, mix(3.,1.5,dk))*smoothstep(-.45,.6,upw+side*.5)*(.22+.5*dk) + diffuseColor.rgb*uEdge*(.18+.5*dk); outgoingLight += vec3(1.,.2,.022)*uHeat*(pow(1.-nv,2.4)*1.15 + .012 + .4*pow(1.-pCav,2.)); }
+          if (uEdge > .001) { float dk = smoothstep(3.,24.,length(vViewPosition)); outgoingLight += uRimColor*uEdge*pow(1.-nv, mix(3.,1.5,dk))*smoothstep(-.6,.5,upw+side*.5)*(.34+.62*dk) + diffuseColor.rgb*uEdge*(.18+.5*dk); outgoingLight += vec3(1.,.2,.022)*uHeat*(pow(1.-nv,2.4)*1.15 + .012 + .4*pow(1.-pCav,2.)); }
           outgoingLight = mix(outgoingLight, outgoingLight*2.2 + vec3(.5,.34,.24)*(.15+pTone)*(.4+.6*nv), uFlash*mix(.35,1.,smoothstep(2.,9.,length(vViewPosition)))); }
         #include <opaque_fragment>
         #ifdef OPAQUE
