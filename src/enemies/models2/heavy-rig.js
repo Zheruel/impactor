@@ -46,8 +46,8 @@ export function eyeMat(shine = 0.9) { const m = new THREE.MeshStandardMaterial({
 let M = null;
 /** Shared master materials for hard parts. Instances get clones, loose debris uses these directly. */
 export const masters = () => (M ||= {
-  bone: parryGlow(painted({ tex: 'bone', space: 'object', scale: 1.4, rough: 0.66, bump: 0.9, film: 0.12, wear: 0.2, native: 0.1 })), iron: parryGlow(painted({ tex: 'iron', space: 'object', scale: 0.9, rough: 1.12, metal: 0.4, bump: 1.2, wear: 0.4 })),
-  leather: painted({ tex: 'skin', space: 'object', scale: 1.6, rough: 0.78, bump: 1.1, native: 0.08, film: 0.2, wear: 0.25 }), wood: painted({ tex: 'bark', space: 'object', scale: 0.8, rough: 0.9, bump: 1, native: 0.1, wear: 0.15 }),
+  bone: parryGlow(painted({ tex: 'bone', space: 'object', scale: 1.4, rough: 0.66, bump: 0.9, film: 0.12, wear: 0.2, native: 0.1 })), iron: parryGlow(painted({ tex: 'iron', space: 'object', scale: 0.9, rough: 1.12, metal: 0.28, bump: 1.4, wear: 0.08 })),
+  leather: painted({ tex: 'skin', space: 'object', scale: 1.6, rough: 0.78, bump: 1.1, native: 0.08, film: 0.2, wear: 0.25 }), stone: painted({ tex: 'rock', space: 'object', scale: 0.7, rough: 0.92, bump: 1.3, native: 0.12, contrast: 1.2, film: 0.3, wear: 0.1 }),
 });
 
 // ---------------------------------------------------------------- authored motion
@@ -127,7 +127,7 @@ export function assemble(cfg) {
   // Torso plates cover zones that never tear off: give those zones a name the damage code can look up.
   const regions = { ...cfg.regions }; for (const p of cfg.plates || []) if (p.region && !regions[p.region]) regions[p.region] = { bones: [`${p.region}#`], hp: Infinity, r: 0, solid: true };
   const gore = new Gore({ mesh, bones: B, mats: [mats[slots[0]]], regions, scale });
-  const armor = (cfg.plates || []).filter((p) => !p.only || p.only.includes(variant)).map((p) => { const b = B[`pl_${p.name}`], m = new THREE.Mesh(p.loose, cfg.mats.iron); m.position.set(...p.center).sub(b.userData.model); m.layers.disableAll(); m.castShadow = true; m.clone = () => { const c = new THREE.Mesh(p.loose, cfg.mats.iron); c.castShadow = c.receiveShadow = true; return c; }; b.add(m); return { name: p.name, hp: p.hp, region: p.region, mesh: m, off: false, bone: b, gone: false }; });
+  const armor = (cfg.plates || []).filter((p) => !p.only || p.only.includes(variant)).map((p) => { const b = B[`pl_${p.name}`], pm = cfg.mats[p.mat || 'iron'], m = new THREE.Mesh(p.loose, pm); m.position.set(...p.center).sub(b.userData.model); m.layers.disableAll(); m.castShadow = true; m.clone = () => { const c = new THREE.Mesh(p.loose, pm); c.castShadow = c.receiveShadow = true; return c; }; b.add(m); return { name: p.name, hp: p.hp, region: p.region, mesh: m, off: false, bone: b, gone: false }; });
   const have = new Set(armor.map((a) => a.name)), never = (cfg.plates || []).filter((p) => !have.has(p.name)).map((p) => B[`pl_${p.name}`]);
   const rig = { kind: cfg.kind, root, mesh, bones: B, mats: live, m: mats, gore, armor, radius: cfg.radius * scale, height: cfg.height * scale, scale, variant, marks: cfg.marks, gibs: cfg.gibs, eyes: mats.eye, lod: 0, limp: 0 };
   const inv = new M4(), sever = gore.sever.bind(gore); gore.sever = (name) => {
@@ -148,10 +148,14 @@ export function assemble(cfg) {
   rig.dispose = () => { gore.dispose(); for (const k in mats) mats[k].dispose(); mesh.skeleton.dispose(); }; rig.update(0.016, { time: 0 }); return rig;
 }
 /** Splits a fitted plate into the piece drawn on the body (model space) and the loose copy centred on itself. pivot = where its straps hold it. */
-export function platePart(defs, name, bone, fit, pivot, { hp, region, only = null, extra = [], join }) { const g = extra.length ? join([fit.geometry, ...extra]) : fit.geometry, far = extra.length ? join([fit.far, ...extra.filter((e) => !e.userData.small)]) : fit.far; g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()).toArray(), loose = g.clone().translate(-c[0], -c[1], -c[2]); loose.computeBoundingSphere(); defs.find((d) => d.name === `pl_${name}`).pos = pivot || c; return { name, bone, hp, region, only, geometry: g, far, loose, center: c, foot: fit.foot }; }
+export function platePart(defs, name, bone, fit, pivot, { hp, region, only = null, extra = [], join, mat = 'iron' }) { const g = extra.length ? join([fit.geometry, ...extra]) : fit.geometry, far = extra.length ? join([fit.far, ...extra.filter((e) => !e.userData.small)]) : fit.far; g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()).toArray(), loose = g.clone().translate(-c[0], -c[1], -c[2]); loose.computeBoundingSphere(); defs.find((d) => d.name === `pl_${name}`).pos = pivot || c; return { name, bone, hp, region, only, mat, geometry: g, far, loose, center: c, foot: fit.foot }; }
 
 // ---------------------------------------------------------------- gibs
 /** Chunks for a creature that bursts: raw meat, a rib, a scrap of plate. */
 export function gibSet(chunk, extra = []) { const m = meatMat(); return [...extra, ...chunk.map(([g, size]) => { g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()); g.translate(-c.x, -c.y, -c.z); return { geometry: g, material: m, size }; })]; }
-export const dirt = (c, i, y0, y1, amt, col = [0.062, 0.05, 0.036]) => { const n = fbm3(i.x * 3.1, i.y * 3.1, i.z * 3.1, 3), k = amt * smoothstep(y1, y0, i.y + n * (y1 - y0) * 0.9); c.r = lerp(c.r, col[0] * (0.8 + 0.5 * n), k); c.g = lerp(c.g, col[1] * (0.8 + 0.5 * n), k); c.b = lerp(c.b, col[2] * (0.8 + 0.5 * n), k); return k; };
+/** Last coat on every hide: mud from the ground up, moss in the hollows of the back, raw hell growth in the ring where armour sits on flesh. */
+export const dirt = (c, i, y0, y1, amt, col = [0.062, 0.05, 0.036]) => {
+  const n = fbm3(i.x * 3.1, i.y * 3.1, i.z * 3.1, 3), k = amt * smoothstep(y1, y0, i.y + n * (y1 - y0) * 0.9), mx = (r, g, b, t) => { c.r = lerp(c.r, r, t); c.g = lerp(c.g, g, t); c.b = lerp(c.b, b, t); }; mx(col[0] * (0.8 + 0.5 * n), col[1] * (0.8 + 0.5 * n), col[2] * (0.8 + 0.5 * n), k);
+  const f = 5 / y1, m = noise3(i.x * f, i.y * f, i.z * f + 4) + 0.5 * n; mx(0.04, 0.056, 0.017, 0.62 * smoothstep(0.35, 0.8, i.ny) * smoothstep(0.12, 0.42, m) * (/head|jaw/.test(i.bone) ? 0.4 : 1));
+  if (i.under > 0.05) { const ring = smoothstep(0.08, 0.3, i.under) * smoothstep(0.95, 0.6, i.under), v = 1 - Math.min(1, Math.abs(noise3(i.x * f * 1.3 + 2, i.y * f * 1.3, i.z * f * 1.3)) * 6), w = smoothstep(0, 0.35, noise3(i.x * f * 0.5, i.y * f * 0.5 + 8, i.z * f * 0.5)); mx(0.05, 0.02, 0.018, ring * w * 0.5); mx(0.2, 0.034, 0.026, ring * w * v * 0.85); } return k; };
 export { PAL };
