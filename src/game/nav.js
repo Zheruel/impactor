@@ -26,7 +26,7 @@ export class Nav {
   walkable(x, z, big = false) { const o = this.idx(x, z); return o >= 0 && this.wall[o] > (big ? 1 : 0); }
   height(x, z) { const o = this.idx(x, z); return o < 0 ? NaN : this.y[o]; }
   canStep(x0, z0, x1, z1, big) { const a = this.idx(x0, z0), b = this.idx(x1, z1); if (b < 0) return false; if (a === b) return true; if (this.wall[b] <= (big ? 1 : 0)) return a >= 0 && this.wall[a] <= (big ? 1 : 0) && this.wall[b] >= this.wall[a] && this.wall[b] > 0; return a < 0 || Number.isNaN(this.y[a]) || Math.abs(this.y[a] - this.y[b]) < 0.9; }
-  update(px, pz, gates, max = 90) {
+  update(px, pz, gates, max = 170) {
     for (let k = 0; k < 2; k++) { const C = this.cost[k], q = this.q, w = this.w, need = k ? 2 : 1; C.fill(65535); let s = this.idx(px, pz); if (s < 0) continue; if (this.wall[s] < need) { let b = 1e9, bs = -1; for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const o = s + i + w * j; if (o >= 0 && o < C.length && this.wall[o] >= need && i * i + j * j < b) { b = i * i + j * j; bs = o; } } if (bs < 0) continue; s = bs; }
       let head = 0, tail = 0; q[tail++] = s; C[s] = 0; const lim = max * 10;
       while (head < tail) { const o = q[head++], c = C[o]; if (c > lim) continue; const y = this.y[o], i = o % w; for (let d = 0; d < 8; d++) { const di = DI[d], dj = DJ[d]; if (i + di < 0 || i + di >= w) continue; const p = o + di + w * dj; if (p < 0 || p >= C.length || this.wall[p] < need || Math.abs(this.y[p] - y) > 0.9) continue; if (d > 3 && (this.wall[o + di] < 1 || this.wall[o + w * dj] < 1)) continue; const nc = c + (d > 3 ? 14 : 10) + (this.wall[p] === need ? 9 : 0); if (nc < C[p] && !this._gated(p, gates)) { C[p] = nc; if (tail < q.length) q[tail++] = p; } } }
