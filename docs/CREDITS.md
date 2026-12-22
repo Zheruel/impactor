@@ -216,3 +216,7 @@ From [iNaturalist](https://www.inaturalist.org) observations. Changed: cleaned, 
 ## Scanned surfaces, props and sky
 
 `public/tex/pbr`, `public/scan`, `public/tex/sky`: [Poly Haven](https://polyhaven.com), CC0. `hide`, `skin`, `flesh`, `bone`, `iron` and `char` were generated for this game with an image model.
+
+## Intro pictures
+
+`public/tex/intro2/kharn.webp`, `canopy.webp`, `wound.webp` and `leaves.webp` were generated for this project with an image model.
