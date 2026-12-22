@@ -1,5 +1,7 @@
 # IMPACTOR: the dark war rebuild
 
+**World look: `docs/JUNGLE.md` replaces the level, palette and siege parts of this file.**
+
 Read this first, then the parts of `docs/CONTRACT.md` you need (rig format, conventions, tools). **Where the two disagree, this file wins.** The old "album cover / painterly" look is dead: ignore every instruction about painted surfaces, eclipse, orange skies, rim light and glowing cracks.
 
 ## What the player asked for

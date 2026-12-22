@@ -27,7 +27,7 @@ export class Director {
   spawnOne(k) {
     const g = this.g, z = g.world.zones[this.zone], P = g.player; let pos; if (k === 'rex') { pos = z.center.clone(); pos.z -= z.radius * 0.45; } else { const s = this.spot(k); pos = s.clone(); if (!z.perches?.includes(s)) { const n = g.nav.near(s.x, s.z, 0, HEAVY.has(k) ? 2 : 4, HEAVY.has(k)); if (n) pos.set(n.x, n.y, n.z); } else pos.perch = true; }
     const gr = g.phys.ground(pos.x, pos.y + 3, pos.z, 14); if (gr) pos.y = gr.y; const e = g.spawnEnemy(k, pos, Math.atan2(P.pos.x - pos.x, P.pos.z - pos.z)); e.perch = !!pos.perch; g.fx.spawn(pos, { thrall: 0.6, anky: 1.8, warhorn: 1.6, behemoth: 4, rex: 4 }[k] || 1);
-    if (k === 'rex') { g.boss = e; P.shake(0.8); } if (k === 'behemoth') { g.giant = e; P.shake(0.8); g.slowmo(0.4, 0.9); g.ui.banner('SIEGE-BEARER', '', 2.6); }
+    if (k === 'rex') { g.boss = e; P.shake(0.8); } if (k === 'behemoth') { g.giant = e; P.shake(0.8); g.slowmo(0.4, 0.9); g.ui.banner('SHRINE-BEARER', '', 2.6); }
   }
   /** Called by combat when a pact totem falls. */
   totem(o) { const g = this.g; g.audio.sfx('totemBreak', { pos: o.pos }); g.player.shake(0.8); g.slowmo(0.35, 0.8); g.hitstop(0.1); if (this.cfg?.mode !== 'totems') return; const all = g.world.totems, left = all.filter((t) => !t.broken).length; g.ui.banner(left ? `${left} TOTEM${left === 1 ? '' : 'S'} LEFT` : 'TOTEMS DESTROYED', '', 2.2); this.push(this.cfg.broken[this.broken++], 1.6); if (!left) this.packs = null; if (left === 1) g.after(3, () => say(g.audio, 't16')); }
@@ -39,7 +39,7 @@ export class Director {
   /** State for a restart at the start of a zone. */
   restore(name) { const i = ORDER.indexOf(name), g = this.g; this.done = new Set(ORDER.slice(0, i)); this.clearState(); this.zone = null; for (const [j, z] of ORDER.entries()) { const c = ZONES[z]; if (c.gate) this.gate(c.gate, j < i, true); } for (const t of g.world.totems || []) t.restore?.(); g.combat.resetProps(); }
   update(dt) {
-    const g = this.g, P = g.player; if (g.giant) { if (g.giant.dead || g.giant.gone) { g.giant = null; g.ui.boss(null); } else g.ui.boss('SIEGE-BEARER', g.giant.hp / g.giant.maxHp, 1, 1); } if (this.promptT > 0 && (this.promptT -= dt) <= 0) g.ui.prompt(null); if (P.dead) return;
+    const g = this.g, P = g.player; if (g.giant) { if (g.giant.dead || g.giant.gone) { g.giant = null; g.ui.boss(null); } else g.ui.boss('SHRINE-BEARER', g.giant.hp / g.giant.maxHp, 1, 1); } if (this.promptT > 0 && (this.promptT -= dt) <= 0) g.ui.prompt(null); if (P.dead) return;
     if (this.promptT <= 0 && this.prompts.length && (this.promptWait -= dt) <= 0) { const k = this.prompts.shift(); if (k !== 'finish') this.prompt(k, 6); this.promptWait = 5; }
     const next = ORDER.find((z) => !this.done.has(z)), at = this.active ? ORDER[ORDER.indexOf(this.zone) + 1] : next;
     if (!this.active) { if (next && g.world.zones[next]?.enter.containsPoint(P.pos)) this.start(next); return; }

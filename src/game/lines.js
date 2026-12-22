@@ -1,6 +1,6 @@
 // TETHYS, the ship's mind: mission lines with subtitles. Script lives in docs/STORY.md.
 import { text } from '../ui/font.js';
-export const LINES = { t10: 'Impact confirmed. Hostiles are converging on your position.', t11: 'Cyan attacks are unstable. Your shield can turn them back.', t12: 'Three totems hold the gate shut. Destroy them.', t16: 'Large hostile approaching.', t17: 'Their armour is iron. Break it off.', t13: 'You are inside the keep. Resistance is heavy.', t18: 'Warning. The walls below are alive.', t19: 'The throne is ahead. They will not let you reach it.', t14: 'That is the king. Kill him.', t15: 'Target destroyed. The pact is broken.' };
+export const LINES = { t10: 'Impact confirmed. Hostiles are converging on your position.', t11: 'Cyan attacks are unstable. Your shield can turn them back.', t12: 'Three totems hold the gate shut. Destroy them.', t16: 'Large hostile approaching.', t17: 'Their armour is iron. Break it off.', t13: 'You are inside the temple. Resistance is heavy.', t18: 'Warning. The walls below are alive.', t19: 'The crater is ahead. They will not let you reach it.', t14: 'That is the king. Kill him.', t15: 'Target destroyed. The pact is broken.' };
 let el = null, timer = 0;
 const wrap = (s, n = 58) => s.split(' ').reduce((a, w) => { const l = a[a.length - 1]; if (l && l.length + w.length < n) a[a.length - 1] = `${l} ${w}`; else a.push(w); return a; }, []); // fits between the HUD corners
 export function say(audio, id) {
