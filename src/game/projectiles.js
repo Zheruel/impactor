@@ -25,7 +25,7 @@ export class Projectiles {
   update(dt) {
     const g = this.g, P = g.player; for (const k in this.mats) this.mats[k].uniforms.t.value = g.E.time; let nearest = 1e9, np = null;
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const p = this.list[i]; p.t += dt; let dead = p.t > p.life; const ox = p.pos.x, oy = p.pos.y, oz = p.pos.z;
+      const p = this.list[i]; if (!p) continue; /* a hit can end the fight and empty the list */ p.t += dt; let dead = p.t > p.life; const ox = p.pos.x, oy = p.pos.y, oz = p.pos.z;
       if (p.back) { if (p.target && !p.target.dead) { _d.subVectors(p.target.aimPoint(_p), p.pos).normalize(); const s = p.vel.length(); p.vel.lerp(_d.multiplyScalar(s), 1 - Math.exp(-14 * dt)).setLength(s); } } else if (p.homing && p.t < 1.6) { _d.subVectors(P.center, p.pos).normalize(); const s = p.vel.length(); p.vel.lerp(_d.multiplyScalar(s), 1 - Math.exp(-p.homing * dt)).setLength(s); }
       p.vel.y -= p.gravity * dt; const sp = p.vel.length(), d = sp * dt; _d.copy(p.vel).divideScalar(sp || 1); const wall = g.phys.raycast(p.pos, _d, d + p.size * 0.5); p.pos.addScaledVector(p.vel, dt); const c = p.back ? COL.gold : p.parryable ? COL.cyan : COL.orange;
       if (p.back) { _a.set(ox, oy, oz); for (const e of g.enemies.list) if (!e.dead) { const h = e.sweep(_a, p.pos, p.size + 0.35); if (h) { const dm = (p.perfect ? 260 : 150) + p.dmg * 2; e.damage(dm, { dir: _d, point: h.point, part: h.part, type: 'parried' }); if (!e.dead) e.stagger(e.boss ? 0 : e.heavy ? 1 : 1.4); g.fx.explosion(h.point, p.perfect ? 1.3 : 0.9, { color: COL.gold }); g.audio.sfx('explosion', { pos: h.point }); g.combat.radial(h.point, p.perfect ? 5 : 3, p.perfect ? 110 : 55, { type: 'parried', knock: 8, skip: e }); g.hitstop(0.05); dead = true; break; } } }
@@ -33,7 +33,7 @@ export class Projectiles {
         if (!P.dead && toward && l < T.reach + d + p.size && P.blocking && this._facing(p) > 0.2) { if (p.parryable && P.parryActive) { this.reflect(p, P.blockT < T.perfectWindow); continue; } if (l < 1.35 + d) { P.blockHit(p.dmg, p.pos); if (p.parryable) g.emit('blockedParryable'); dead = true; } }
         if (!dead && l < 0.85 + p.size * 0.6 + d * 0.5) { P.hurt(p.dmg, p.pos); g.fx.spark(p.pos, _d, 10, { color: c }); dead = true; } }
       if (!dead && wall) { dead = true; p.pos.copy(wall.point).addScaledVector(wall.normal, 0.1); if (p.splash) { g.fx.explosion(p.pos, p.splash * 0.33, { color: c }); g.audio.sfx('explosion', { pos: p.pos, vol: 0.7 }); const l = p.pos.distanceTo(P.center); if (l < p.splash && !p.back) P.hurt(p.dmg * (1 - 0.6 * l / p.splash), p.pos); } else { g.fx.spark(p.pos, wall.normal, 9, { color: c, speed: 7 }); g.fx.glow(p.pos, 0.9, c, 0.12); g.fx.decal(p.pos, wall.normal, 0.7, 1); } }
-      if (dead) { g.E.scene.remove(p.m); this.free.push(p.m); this.list.splice(i, 1); continue; }
+      const at = this.list[i] === p ? i : this.list.indexOf(p); if (at < 0) continue; if (dead) { g.E.scene.remove(p.m); this.free.push(p.m); this.list.splice(at, 1); continue; }
       p.m.position.copy(p.pos); const pulse = p.parryable && !p.back ? 1 + 0.16 * Math.sin(g.E.time * 26) : 1; p.m.scale.set(p.size * pulse, p.size * pulse, p.size * (p.back ? 3 : 1.6)); p.m.lookAt(_a.copy(p.pos).add(p.vel)); p.m.visible = false; g.fx.shot(p, dt);
     }
     g.audio.loop('projectileFly', !!np && nearest < 22, np ? { pos: np.pos, vol: clamp(1 - nearest / 22) } : undefined);

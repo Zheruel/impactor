@@ -2,6 +2,7 @@
 // Two versions of each stretch are written: a detailed one near the player and a light one beyond (see Mason.cull). Geometry is packed: 20 bytes per vertex.
 import * as THREE from 'three';
 import { rng, noise3, clamp, smoothstep } from '../../core/util.js';
+import { sortCells, throughDoors } from './snug.js';
 const CELL = 22, BOTH = [0, 1], FLAT = [2]; // level of detail bins: 0 near, 1 far, 2 the same at any distance
 const MIX = { stone: 'stoneD', stoneM: 'stone', paving: 'paving' }; // the odd replacement block
 class Buf {
@@ -9,7 +10,13 @@ class Buf {
   room(v, i) { if (this.n + v > this.cap) { this.cap = Math.max(this.cap * 2, this.n + v); const g = (A, k, T) => { const q = new T(this.cap * k); q.set(A); return q; }; this.p = g(this.p, 3, Float32Array); this.nr = g(this.nr, 4, Int8Array); this.c = g(this.c, 4, Uint8Array); } if (this.i + i > this.ic) { this.ic = Math.max(this.ic * 2, this.i + i); const q = new Uint32Array(this.ic); q.set(this.idx); this.idx = q; } }
   v(x, y, z, nx, ny, nz, r, g, b, a) { const n = this.n++, o = n * 3, q = n * 4; this.p[o] = x; this.p[o + 1] = y; this.p[o + 2] = z; this.nr[q] = nx * 127; this.nr[q + 1] = ny * 127; this.nr[q + 2] = nz * 127; this.c[q] = r > 1 ? 255 : r * 255; this.c[q + 1] = g > 1 ? 255 : g * 255; this.c[q + 2] = b > 1 ? 255 : b * 255; this.c[q + 3] = a; return n; }
   t(a, b, c) { this.idx[this.i++] = a; this.idx[this.i++] = b; this.idx[this.i++] = c; }
+  sphere() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p.subarray(0, this.n * 3), 3)); g.computeBoundingSphere(); return g.boundingSphere; }
   geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.p.slice(0, this.n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.nr.slice(0, this.n * 4), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(this.c.slice(0, this.n * 4), 4, true)); g.setIndex(new THREE.BufferAttribute(this.n > 65535 ? this.idx.slice(0, this.i) : new Uint16Array(this.idx.subarray(0, this.i)), 1)); g.computeBoundingSphere(); return g; }
+}
+/** A chunk cut into pieces of about 7 m, so the parts beside and behind the camera are not drawn. */
+function pieces(b, whole) {
+  if (whole || b.i < 1200) return [b.geometry()]; const { index, cells } = sortCells(b.idx, b.i, b.p, CELL / 3), out = [], to = new Int32Array(b.n).fill(-1), mark = new Int32Array(b.n).fill(-1); let q = null, id = 0;
+  const end = () => { out.push(q.geometry()); q = null; }; for (const c of cells) { if (!q) { q = new Buf(); id++; } q.room(c.n * 3, c.n * 3); for (let t = c.start; t < c.start + c.n * 3; t++) { const v = index[t]; if (mark[v] !== id) { mark[v] = id; to[v] = q.n; const o = q.n * 3, w = q.n * 4; for (let k = 0; k < 3; k++) q.p[o + k] = b.p[v * 3 + k]; for (let k = 0; k < 4; k++) { q.nr[w + k] = b.nr[v * 4 + k]; q.c[w + k] = b.c[v * 4 + k]; } q.n++; } q.idx[q.i++] = to[v]; } end(); } return out;
 }
 // scratch for one block face
 const MX = 40, GX = new Float64Array(MX * MX), GY = new Float64Array(MX * MX), GZ = new Float64Array(MX * MX), GK = new Float64Array(MX * MX), us = new Float64Array(MX), vs = new Float64Array(MX), ud = new Int8Array(MX), vd = new Int8Array(MX), P = [0, 0, 0], T = [1, 1, 1];
@@ -181,15 +188,17 @@ export class Mason {
   finish(root, mats) {
     const pair = new Map(), by = new Map(); let bytes = 0; for (const b of this.bins.values()) { if (!b.i) continue; let q = by.get(b.mat); if (!q) by.set(b.mat, (q = { v: 0, i: 0, l: [] })); q.v += b.n; q.i += b.i; q.l.push(b); bytes += b.n * 20; } this.meshes = [];
     for (const [mat, q] of by) {
-      const m = new THREE.BatchedMesh(q.l.length, q.v, q.i, mats.get(mat)); m.name = `keep:${mat}`; m.castShadow = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; m.perObjectFrustumCulled = true; m.sortObjects = true;
-      for (const b of q.l) { const g = b.geometry(), id = m.addInstance(m.addGeometry(g)), s = g.boundingSphere; m.setVisibleAt(id, false); let c = pair.get(b.key); if (!c) pair.set(b.key, (c = { zone: b.zone, mesh: m, x: 0, z: 0, r: 0, id: [-1, -1, -1], tris: [0, 0, 0], on: false, hi: false })); c.id[b.lod] = id; c.tris[b.lod] = b.i / 3; if (s.radius > c.r) { c.x = s.center.x; c.z = s.center.z; c.r = s.radius; } }
-      root.add(m); this.meshes.push(m);
+      const M = mats.get(mat); let n = 0, vs = 0; for (const b of q.l) { b.parts = pieces(b, M.transparent); n += b.parts.length; for (const g of b.parts) vs += g.attributes.position.count; }
+      const m = new THREE.BatchedMesh(n, vs, q.i, M); m.name = `keep:${mat}`; m.castShadow = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.frustumCulled = false; m.perObjectFrustumCulled = true; m.sortObjects = true;
+      for (const b of q.l) { const ids = b.parts.map((g) => { const id = m.addInstance(m.addGeometry(g)); m.setVisibleAt(id, false); return id; }), s = b.sphere(); b.parts = null; let c = pair.get(b.key); if (!c) pair.set(b.key, (c = { zone: b.zone, mesh: m, x: 0, z: 0, r: 0, id: [null, null, null], on: false, hi: false })); c.id[b.lod] = ids; if (s.radius > c.r) { c.x = s.center.x; c.z = s.center.z; c.r = s.radius; } }
+      throughDoors(m); root.add(m); this.meshes.push(m);
     }
     this.chunks = [...pair.values()]; this.bins.clear(); this.bytes = bytes; return this;
   }
-  _set(c, on, hi) { const m = c.mesh, d = c.id; if (d[0] >= 0) m.setVisibleAt(d[0], on && (hi || d[1] < 0)); if (d[1] >= 0) m.setVisibleAt(d[1], on && !hi); if (d[2] >= 0) m.setVisibleAt(d[2], on); }
+  _set(c, on, hi) { const d = c.id; this._put(c.mesh, d[0], on && (hi || !d[1])); this._put(c.mesh, d[1], on && !hi); this._put(c.mesh, d[2], on); }
+  _put(m, ids, on) { if (ids) for (let i = 0; i < ids.length; i++) m.setVisibleAt(ids[i], on); }
   /** Pick the detailed or the light version per chunk; hide whole zones that cannot be seen. */
-  cull(p, show, far = 260, seen = null) { for (let i = 0; i < this.chunks.length; i++) { const c = this.chunks[i], d = Math.hypot(c.x - p.x, c.z - p.z) - c.r, on = show(c.zone) && d < far && (!seen || seen(c)), hi = d < this.near - CELL * 0.35 && c.id[0] >= 0; if (on !== c.on || hi !== c.hi) { c.on = on; c.hi = hi; this._set(c, on, hi); } } }
+  cull(p, show, far = 260, seen = null) { for (let i = 0; i < this.chunks.length; i++) { const c = this.chunks[i], d = Math.hypot(c.x - p.x, c.z - p.z) - c.r, on = show(c.zone) && d < far && (!seen || seen(c)), hi = d < this.near - CELL * 0.35 && c.id[0] !== null; if (on !== c.on || hi !== c.hi) { c.on = on; c.hi = hi; this._set(c, on, hi); } } }
   /** Light versions everywhere while a mirror image is drawn; call again with false afterwards. */
-  coarse(yes) { for (let i = 0; i < this.chunks.length; i++) { const c = this.chunks[i]; if (c.on && c.hi && c.id[1] >= 0) this._set(c, true, !yes); } }
+  coarse(yes) { for (let i = 0; i < this.chunks.length; i++) { const c = this.chunks[i]; if (c.on && c.hi && c.id[1]) this._set(c, true, !yes); } }
 }

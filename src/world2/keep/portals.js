@@ -4,6 +4,7 @@ import { makeGate } from '../kit.js';
 import { GATES } from '../plan.js';
 import { merge, horn } from '../../sculpt/parts.js';
 import { noise3, smoothstep, lerp, rng } from '../../core/util.js';
+import { snug, shadowOnly } from './snug.js';
 import { carve, rbox, smin, cap, reliefDepth } from './carve.js';
 /** Like makeGate(), for several parts: [{ o, to: [dx, dy, dz], sx }]. sx: width left when open. */
 function parted(ctx, name, s, parts, time) {
@@ -13,10 +14,10 @@ function parted(ctx, name, s, parts, time) {
 }
 export function buildPortals(B, ctx) {
   // each gate: a detailed and a light version, and a plain box that casts its shadow
-  const parts = [], boxG = new THREE.BoxGeometry(1, 1, 1), put = (geo, mat, x, y, z, name, far = null, box = null) => { const m = new THREE.Mesh(geo, ctx.mats.get(mat)); m.receiveShadow = true; const o = new THREE.Group(); o.add(m); let l = null; if (far) { l = new THREE.Mesh(far, ctx.mats.get(mat)); l.receiveShadow = true; l.visible = false; o.add(l); } if (box) { const q = new THREE.Mesh(boxG, B.shadowMat); q.scale.set(box[0], box[1], box[2]); q.position.set(box[4] ?? 0, box[3], 0); q.castShadow = true; q.renderOrder = -20; o.add(q); } o.position.set(x, y, z); ctx.root.add(o); parts.push({ o, m, l, z, name }); return o; };
+  const parts = [], boxG = new THREE.BoxGeometry(1, 1, 1), put = (geo, mat, x, y, z, name, far = null, box = null) => { const m = new THREE.Mesh(geo, ctx.mats.get(mat)); m.receiveShadow = true; const o = new THREE.Group(); o.add(m); let l = null; if (far) { l = new THREE.Mesh(far, ctx.mats.get(mat)); l.receiveShadow = true; l.visible = false; o.add(l); } if (box) { const q = new THREE.Mesh(boxG, B.shadowMat); q.scale.set(box[0], box[1], box[2]); q.position.set(box[4] ?? 0, box[3], 0); q.castShadow = true; q.renderOrder = -20; o.add(shadowOnly(q)); } o.position.set(x, y, z); ctx.root.add(o); parts.push({ o, m, l, z, name }); return o; };
   const both = (f, lo, hi, cell) => [carve(f, lo, hi, cell), carve(f, lo, hi, cell * 1.8)];
   /** Which gates can be seen from p, and in what detail. */
-  B.gatesFor = (p) => { const SEEN = { wardIn: p.z > -476, wardOut: p.z > -511, hallsOut: p.z < (ctx.gates.wardOut.k > 0 ? -350 : -431) && p.z > -562, cisternOut: p.z < -511 && p.z > -600, throneIn: p.z < -511 }; for (let i = 0; i < parts.length; i++) { const q = parts[i], near = Math.abs(p.z - q.z) < 19; q.o.visible = SEEN[q.name]; if (q.l) { q.m.visible = near; q.l.visible = !near; } } };
+  B.gatesFor = (p) => { const SEEN = { wardIn: p.z > -476, wardOut: p.z > -511, hallsOut: p.z < (ctx.gates.wardOut.k > 0 ? -350 : -431) && p.z > -562, cisternOut: p.z < -511 && p.z > -600 && (p.y < 6 || Math.hypot(p.x - 38, p.z + 566) < 16 || globalThis.FULL === true), throneIn: p.z < -511 }; for (let i = 0; i < parts.length; i++) { const q = parts[i], near = Math.abs(p.z - q.z) < 19; q.o.visible = SEEN[q.name]; if (q.l) { q.m.visible = near; q.l.visible = !near; } } };
   const seams = (x, y, k = 2.4) => { const wy = y + 0.3 * noise3(x * 0.4, 1, 3), row = Math.floor(wy / k), fy = Math.abs(wy / k - row - 0.5), q = x / 2.9 + row * 0.41, fx = Math.abs(q - Math.floor(q) - 0.5); return 0.1 * (1 - Math.min(smoothstep(0, 0.06, 0.5 - fy), smoothstep(0, 0.05, 0.5 - fx))); };
   // the Coil, on a slab that sinks into the causeway
   { const G = GATES.wardIn, f = (x, y, z) => rbox(x, y, z, 0, 4.6, 0, 4.9, 4.75, 0.62, 0.16) + seams(x, y) + 0.05 * noise3(x, y, z) - (Math.abs(z) > 0.3 ? reliefDepth(2, x, y - 0.6, 7.8, 0.3) - 0.12 : 0), G2 = both(f, [-5.2, -0.4, -1.1], [5.2, 9.7, 1.1], 0.15); makeGate(ctx, 'wardIn', G, put(G2[0], 'stoneMv', G.x, G.y, G.z, 'wardIn', G2[1], [9.6, 9.3, 1, 4.6]), { dist: -9.7, time: 3.4 }); }
@@ -32,4 +33,5 @@ export function buildPortals(B, ctx) {
   { const G = GATES.cisternOut, f = (x, y, z) => rbox(x, y, z, 0, 2.4, 0, 3.05, 2.5, 0.34, 0.14) + seams(x, y, 1.7) + 0.05 * noise3(x, y, z) - (z > 0.1 ? reliefDepth(0, x, y - 0.3, 4.2, 0.16) : 0), G2 = [carve(f, [-3.3, -0.4, -0.7], [3.3, 5.2, 0.8], 0.14)], g = put(G2[0], 'stoneMv', G.x, -5.62, G.z, 'cisternOut', null, [6, 4.8, 0.6, 2.4]), L = []; for (let i = 0; i < 9; i++) { const x = -2.8 + i * 0.7; L.push(horn([[x, 4.8, 0.36], [x * 0.9 + Math.sin(i * 3) * 0.5, 3.4, 0.56], [x * 0.7 + Math.sin(i * 5) * 0.7, 1.7, 0.54], [x * 0.95, 0.05, 0.4]], [0.18, 0.1, 0.08, 0.15], { sides: 7, segs: 16, ridges: 0.12 })); } const m = new THREE.Mesh(merge(L), ctx.mats.get('kfleshM')); g.add(m); makeGate(ctx, 'cisternOut', G, g, { dist: 4.75, time: 3.2 }); }
   // two monoliths, half a beast on each
   { const G = GATES.throneIn, P = []; for (const s of [-1, 1]) { const f = (x, y, z) => { const X = x + s * 2.08; return rbox(x, y, z, 0, 4.6, 0, 2.06, 4.7, 0.6, 0.2) + seams(X + 9, y) + 0.05 * noise3(X, y, z) - (Math.abs(z) > 0.3 ? reliefDepth(1, X, y - 0.5, 7.6, 0.3) - 0.12 : 0); }; const G2 = [carve(f, [-2.4, -0.4, -1.1], [2.4, 9.6, 1.1], 0.15)]; P.push({ o: put(G2[0], 'stoneMv', s * 2.08, G.y, G.z, 'throneIn', null, [4.1, 9.2, 1, 4.6]), to: [s * 4.05, 0, 0] }); } parted(ctx, 'throneIn', G, P, 4); }
+  for (const q of parts) q.o.traverse((m) => { if (m.isMesh && !m.castShadow) snug(m, { size: 3, still: false }); });
 }
