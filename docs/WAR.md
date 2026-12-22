@@ -84,3 +84,9 @@ About 25 minutes. One continuous landscape, 420 m wide and 700 m long, start in 
 | 9 | `throne` | The king's court: round roofless hall, 34 m radius, chained braziers | -600 to -680 | boss |
 
 `world` returns the shape in CONTRACT.md with these zone keys in this order, plus per zone: `spawns` (12 or more spread out, out of sight where possible), `perches`, `heavy: [Vector3]` for big enemies, `exit: Vector3`; `totems: [{ pos, radius, height, hp, broken, break(), restore() }]`; `secrets: [Box3]`; `pickups`. Gates: `trenchesOut`, `wardIn`, `wardOut`, `hallsOut`, `cisternOut`, `throneIn`. `air` is not needed. `world.lava` becomes hazards (deep black water and burning oil).
+
+## Scanned props
+`public/scan/*.glb` (Poly Haven, CC0; meshopt compressed, WebP textures; load with `GLTFLoader` + `MeshoptDecoder` from `three/examples/jsm/libs/meshopt_decoder.module.js`): `fern_02 dead_tree_trunk dead_tree_trunk_02 rock_moss_set_01 rock_moss_set_02 namaqualand_cliff_02 pine_roots dead_quiver_trunk rock_face_01 rock_face_02 tree_stump_01 boulder_01 (54k triangles, hero use only) dry_branches_medium_01 rock_07 rock_09 grass_medium_01`. Quantised positions: bake each node's matrix before instancing. More can be fetched from Poly Haven or ambientCG (CC0 only; use a generic User-Agent such as `asset-fetch/1.0`, nothing about the user or project). Keep raw downloads out of the repo.
+
+## Original designs only
+Every silhouette, name, emblem, prop and layout must be our own. When a detail starts to look like something from a known game or film, change it.
