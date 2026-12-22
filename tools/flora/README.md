@@ -1,1 +1,4 @@
-Scripts that made the leaf atlas and tiles in `public/tex/flora`. `prompts/` holds the image-model prompts, `bake.py` and `tile.py` pack them (`bake.sh` runs both, working folder `flora-work/`).
+Scripts that made the textures in `public/tex/flora`. Work folder: `flora-work/` (ignored by git), pictures in `flora-work/gen/`.
+
+1. `gen.sh flora-work bark ivy ...` makes source pictures from `prompts/` with the image model.
+2. `bake.sh flora-work` packs them: `bake.py` = leaf atlas (colour, alpha, normal, roughness, translucency) and `src/world2/flora/atlas.js`, `tile.py` = tiling bark, moss, muscle, waterfall and lava.

@@ -223,4 +223,4 @@ From [iNaturalist](https://www.inaturalist.org) observations. Changed: cleaned, 
 
 ## Flora kit
 
-`public/tex/flora/`: `leaf_a.webp` + `leaf_n.webp` (leaf atlas: colour, alpha, normals, roughness, translucency), `fall.webp`, `lava.webp`. The plant cutouts, the waterfall and the lava crust were generated for this game with an image model; normals, roughness and translucency are derived from them. No third-party files. Bark, moss, flesh and char come from `public/tex/pbr` (see above).
+`public/tex/flora/`: `leaf_a.webp` + `leaf_n.webp` (atlas of leaves, ivy, hanging moss, litter, stones: colour, alpha, normals, roughness, translucency), `bark_*`, `carpet_*` (moss), `meat_*` (raw muscle), `fall.webp`, `lava.webp`. All were generated for this game with an image model (prompts in `tools/flora/prompts`); normals, roughness and translucency are derived from them, stems and stones are computed. No third-party files.

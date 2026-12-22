@@ -5,5 +5,5 @@ export function ridges(kind, seed) { const n = kind === 'palm' ? 0 : 6 + ((seed 
 export function treeCollision(col, kind, x, y, z, h, r, yaw, seed) {
   if (kind === 'fallen') { const c = Math.cos(yaw), s = Math.sin(yaw); col.beam([x, y + r * 0.72, z], [x + c * h * 0.98, y + r * 0.55, z - s * h * 0.98], r * 0.95, 8); return; }
   const H = kind === 'stump' ? h : 12, tall = Math.min(H, h); col.cyl(x, y - 1, z, r * 1.05, tall + 1, 9); if (kind === 'palm') return; const D = TREE[kind];
-  for (const g of ridges(kind, seed)) { const a = g.a - yaw, R = r * D.spread * g.k, c = Math.cos(a), s = Math.sin(a); col.beam([x + c * r * 0.75, y + r * 1.15, z + s * r * 0.75], [x + c * R, y + r * 0.02, z + s * R], r * 0.26, 5); }
+  for (const g of ridges(kind, seed)) { const a = g.a - yaw, R = r * D.spread * g.k, c = Math.cos(a), s = Math.sin(a); col.beam([x + c * r * 0.72, y + r * 1.9, z + s * r * 0.72], [x + c * R * 1.1, y + r * 0.02, z + s * R * 1.1], r * 0.26, 5); }
 }

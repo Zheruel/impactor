@@ -1,0 +1,6 @@
+Use: texture cutout for real-time 3D in a photoreal dark jungle game
+Subject: Sparse rainforest floor debris seen exactly from above: about fourteen separate items lying apart with empty space between them: single dead brown leaves of several shapes, curled dry leaves, thin broken twigs, a small piece of a dead brown fern frond, two seed pods. Items do not touch the edge.
+Composition: orthographic from directly above, items spread evenly over the frame with clear gaps.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, natural muted colour, no painterly look, no 3D render look.
+Lighting: perfectly flat even diffuse overcast light, no cast shadows, no strong highlights, no rim light.
+Avoid: text, labels, ruler, people, frame, border, pot.

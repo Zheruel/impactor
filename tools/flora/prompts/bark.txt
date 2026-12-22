@@ -1,0 +1,6 @@
+Use: seamless tileable ground-truth material texture (albedo) for a giant ancient rainforest tree in a photoreal game.
+Subject: Flat close-up of the bark of a giant old tropical rainforest tree, about 2 metres of trunk across the frame. Rough weathered grey-brown bark with irregular shallow plates, knots, pits, wandering fine cracks in many directions, a few thin aerial rootlets pressed onto the surface, small patches of pale grey lichen. NOT regular vertical stripes, NOT deep parallel furrows.
+Style: high resolution photograph, extremely sharp, photoreal, natural muted colour.
+Composition: orthographic straight on, surface fills the whole frame edge to edge, even density everywhere, no single feature stands out.
+Lighting: perfectly flat even diffuse light, no gradient, no cast shadows, no vignette.
+Avoid: text, border, leaves, insects, curvature of the trunk, background.

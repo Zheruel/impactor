@@ -1,5 +1,5 @@
 // Mesh writer for plants. Vertex layout shared by every flora mesh: position, normal, uv, aC (4 x 0..1) and, for static pieces, aS (corruption, sway in metres).
-//   wood  aC = tone, moss, flesh, unused      uv = around, along (metres * 0.36)
+//   wood  aC = tone, moss, flesh, bone        uv = around, along (metres * 0.36)
 //   leaf  aC = light (inner shade), random, flutter / droop, own wilt      uv = atlas
 import * as THREE from 'three';
 import { RECT } from './atlas.js';
@@ -21,7 +21,7 @@ export class Geo {
     const base = this.count, w = sides + 1, around = Math.max(1, Math.round(R(0.35) * 6.28 * uv)); let len = v0, prev = null; const set = (o, t) => { const q = curve(pts, t); return o.set(q[0], q[1], q[2]); };
     set(P, 0); set(T, 0.02).sub(P).normalize(); N.copy(up || (Math.abs(T.y) > 0.9 ? RT : UP)).addScaledVector(T, -N.dot(T)).normalize(); F.copy(T);
     for (let s = 0; s <= segs; s++) { const t = s / segs; set(P, t); set(D, Math.min(1, t + 0.02)); set(T, Math.max(0, t - 0.02)); T.subVectors(D, T).normalize(); Q.setFromUnitVectors(F, T); N.applyQuaternion(Q).addScaledVector(T, -N.dot(T)).normalize(); F.copy(T); B.crossVectors(T, N); if (prev) len += Math.hypot(P.x - prev[0], P.y - prev[1], P.z - prev[2]); prev = [P.x, P.y, P.z]; const r0 = R(t), sw = sway ? sway(t) : this.sway;
-      for (let j = 0; j <= sides; j++) { const a = (j / sides) * Math.PI * 2, c = Math.cos(a), e = Math.sin(a), r = r0 * (shape ? shape(j === sides ? 0 : a, t) : 1), k = col ? col(t, a) : [1, 0, 0]; this.v(P.x + N.x * c * r + B.x * e * r * flat, P.y + N.y * c * r + B.y * e * r * flat, P.z + N.z * c * r + B.z * e * r * flat, N.x * c + B.x * e, N.y * c + B.y * e, N.z * c + B.z * e, (j / sides) * around, len * uv, k[0], k[1], k[2], 0, sw); } }
+      for (let j = 0; j <= sides; j++) { const a = (j / sides) * Math.PI * 2, c = Math.cos(a), e = Math.sin(a), r = r0 * (shape ? shape(j === sides ? 0 : a, t) : 1), k = col ? col(t, a) : [1, 0, 0]; this.v(P.x + N.x * c * r + B.x * e * r * flat, P.y + N.y * c * r + B.y * e * r * flat, P.z + N.z * c * r + B.z * e * r * flat, N.x * c + B.x * e, N.y * c + B.y * e, N.z * c + B.z * e, (j / sides) * around, len * uv, k[0], k[1], k[2], k[3] || 0, sw); } }
     for (let s = 0; s < segs; s++) for (let j = 0; j < sides; j++) { const a = base + s * w + j; this.i.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); }
     if (cap) { const o = base + segs * w, k = col ? col(1, 0) : [1, 0, 0], q = curve(pts, 1), c = this.v(q[0], q[1], q[2], T.x, T.y, T.z, 0, 0, k[0] * 1.2, 0, k[2], 0); for (let j = 0; j < sides; j++) this.i.push(o + j, o + j + 1, c); }
     if (shape) this.smooth(base, w, segs); return this;

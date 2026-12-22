@@ -1,0 +1,6 @@
+Use: texture cutout for real-time 3D foliage cards in a photoreal dark jungle game
+Subject: One dense mat of climbing tropical creeper as it grows flat on a tree trunk, seen exactly from the front: thin woody stems running upward and hundreds of small glossy heart-shaped dark green leaves of different sizes overlapping like shingles, tips pointing down, a few gaps, very ragged leafy outline on all sides.
+Composition: orthographic from the front, one mat, centred, upright, fills most of the frame.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, natural muted colour, no painterly look, no 3D render look.
+Lighting: perfectly flat even diffuse overcast light, no cast shadows, no strong highlights, no rim light.
+Avoid: text, labels, ruler, people, frame, border, pot.

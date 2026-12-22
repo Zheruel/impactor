@@ -6,6 +6,6 @@ export const TREE = {
 };
 /** Plants at s = 1: h = height, w = width. far = distance at which they are gone. */
 export const PLANT = {
-  treefern: { h: 5.6, w: 5.6, far: 130 }, fern: { h: 1, w: 2, far: 62 }, cycad: { h: 1.9, w: 3.2, far: 85 }, broadleaf: { h: 4.2, w: 4.4, far: 100 }, monstera: { h: 1.3, w: 2, far: 60 },
-  grass: { h: 0.45, w: 1.1, far: 38 }, moss: { h: 0.1, w: 1.5, far: 34 }, creeper: { h: 0.14, w: 1.6, far: 45 }, horsetail: { h: 1.6, w: 0.9, far: 52 }, bush: { h: 2.4, w: 3, far: 95 }, bough: { h: 2, w: 5, far: 90 },
+  treefern: { h: 5.6, w: 5.6, far: 130 }, fern: { h: 1, w: 2, far: 56 }, cycad: { h: 1.9, w: 3.2, far: 85 }, broadleaf: { h: 4.2, w: 4.4, far: 100 }, monstera: { h: 1.3, w: 2, far: 60 },
+  grass: { h: 0.45, w: 1.1, far: 38 }, moss: { h: 0.1, w: 1.8, far: 34 }, litter: { h: 0.14, w: 2, far: 36 }, creeper: { h: 0.14, w: 1.6, far: 45 }, horsetail: { h: 1.6, w: 0.9, far: 52 }, bush: { h: 2.4, w: 3, far: 95 }, bough: { h: 2, w: 5, far: 90 },
 };

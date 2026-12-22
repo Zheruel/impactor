@@ -1,0 +1,6 @@
+Use: seamless tileable material texture (albedo) for moss growing on rainforest tree roots in a photoreal game.
+Subject: Dense wet moss carpet, about 60 cm across the frame: soft cushion moss and feathery fern moss mixed, deep green and olive green with darker hollows between the cushions, a few tiny brown bits. Moss only, no stones, no soil patches.
+Style: high resolution photograph, extremely sharp, photoreal, natural muted dark green, not yellow.
+Composition: orthographic straight on, moss fills the whole frame edge to edge, even density everywhere, no single feature stands out.
+Lighting: perfectly flat even diffuse overcast light, no gradient, no strong highlights, no vignette.
+Avoid: text, border, leaves of other plants, flowers, background.

@@ -1,30 +1,53 @@
 // Drawing thousands of plants cheaply. Trees: BatchedMesh, one draw for all bark and one for all leaves. Small plants: one instanced draw per plant model and detail level, refilled only when the view changes.
 import * as THREE from 'three';
-import { leafMaterial, woodMaterial, depthMaterial } from './mats.js';
+import { leafMaterial, woodMaterial, depthMaterial, groundTable, RINGS, SPOKES, W } from './mats.js';
 import { SPEC } from './plants.js';
 import { PLANT } from './sizes.js';
 const CELL = 12, _m = new THREE.Matrix4(), _f = new THREE.Frustum(), _s = new THREE.Sphere(), _v4 = new THREE.Vector4(), _d = new THREE.Vector3();
 /** Draws only in the shadow pass. */
 const shadowOnly = (mesh, before) => { mesh.castShadow = true; mesh.receiveShadow = false; mesh.frustumCulled = false; mesh.onBeforeRender = () => { if (mesh.isBatchedMesh) mesh._multiDrawCount = 0; else mesh.geometry.instanceCount = 0; }; if (before) mesh.onBeforeShadow = before; };
 
+/** Half width of a cross-fade, as a part of the distance where the detail changes. */
+const BAND = 0.055;
 export class Trees {
-  constructor(root) { this.root = root; this.list = []; this.protos = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.lod = [24, 52, 84]; }
-  add(proto, m, corrupt, seed, heat, size) { this.list.push({ proto, m, corrupt, seed, heat, size }); this.protos.set(proto, null); }
+  constructor(root) { this.root = root; this.list = []; this.protos = new Map(); this.last = new THREE.Vector3(1e9, 0, 0); this.lod = [20, 42, 74]; }
+  /** ground: (x, z) => height or null, or null when unknown. R: trunk radius. */
+  add(proto, m, corrupt, seed, heat, size, ground = null, R = 1) { this.list.push({ proto, m, corrupt, seed, heat, size, ground, R }); this.protos.set(proto, null); }
+  /** Heights of the ground on rings round each tree. sample: used for trees placed without their own ground. */
+  _feet(sample) {
+    const K = SPOKES * RINGS, rows = this.list.map((t) => { if (/fallen|palm/.test(t.proto.kind)) return null; const e = t.m.elements, s = t.R * 1.5, q = new Float32Array(K + 1), g = t.ground || ((x, z) => sample(x, z, e[13])); let hit = 0; q[K] = s;
+      for (let i = 0; i < RINGS; i++) for (let j = 0; j < SPOKES; j++) { const a = (j / SPOKES) * Math.PI * 2, y = g(e[12] + Math.cos(a) * s * (i + 1), e[14] + Math.sin(a) * s * (i + 1)), k = i * SPOKES + j, lim = s * (i + 1) * 1.1 + 0.4; if (y === null || y === undefined || Number.isNaN(y)) { q[k] = i ? q[k - SPOKES] : 0; continue; } hit++; q[k] = Math.max(-lim, Math.min(lim, y - e[13] - 0.1)); }
+      return hit ? q : null; });
+    W.tGr.value = groundTable(rows);
+  }
   /** One BatchedMesh from [{ lods, key }] and instances. */
   _batch(name, geos, count, mat, depth) { let nv = 0, ni = 0; for (const g of geos) { nv += g.attributes.position.count; ni += g.index.count; } const B = new THREE.BatchedMesh(count, nv, ni, mat); B.name = name; B.sortObjects = false; B.frustumCulled = false; if (depth) B.customDepthMaterial = depth; this.root.add(B); const id = new Map(); for (const g of geos) id.set(g, B.addGeometry(g)); return { B, id }; }
-  finish(impostors) {
-    const n = this.list.length; if (!n) return; const P = [...this.protos.keys()], wm = woodMaterial('BATCH', { stiff: 0.00022, glow: 1 }), lm = leafMaterial('BATCH', { stiff: 0.00022, flut: 0.05, loss: 0.93 }), wd = depthMaterial('BATCH', false, wm), ld = depthMaterial('BATCH', true, lm);
-    const uniq = (a) => [...new Set(a.filter(Boolean))], fl = this.list.filter((t) => t.proto.flesh && t.corrupt > 0.32), lf = this.list.filter((t) => t.proto.leaf);
-    this.wood = this._batch('flora:wood', uniq(P.flatMap((p) => [...p.wood, ...(p.flesh || [])])), n + fl.length, wm); this.leaf = lf.length ? this._batch('flora:leaves', uniq(P.flatMap((p) => p.leaf || [])), lf.length, lm) : null; this.wood.B.receiveShadow = true; if (this.leaf) { this.leaf.B.receiveShadow = true; this.leaf.B.sortObjects = true; this.leaf.B.renderOrder = 1.2; }
+  finish(impostors, sample = () => null) {
+    const n = this.list.length; if (!n) return; this._feet(sample); const P = [...this.protos.keys()], wm = woodMaterial('BATCH', { stiff: 0.00022, glow: 1 }), lm = leafMaterial('BATCH', { stiff: 0.00022, flut: 0.05, loss: 0.93 }), wd = depthMaterial('BATCH', false, wm), ld = depthMaterial('BATCH', true, lm);
+    const uniq = (a) => [...new Set(a.filter(Boolean))], meat = (t) => t.proto.flesh && t.corrupt > 0.32, fl = this.list.filter(meat), lf = this.list.filter((t) => t.proto.leaf);
+    // every tree has two places in each batch: the detail level shown and the one it fades to
+    this.wood = this._batch('flora:wood', uniq(P.flatMap((p) => [...p.wood, ...(p.flesh || [])])), n * 2 + fl.length, wm); this.leaf = lf.length ? this._batch('flora:leaves', uniq(P.flatMap((p) => p.leaf || [])), lf.length * 2, lm) : null; this.wood.B.receiveShadow = true; if (this.leaf) { this.leaf.B.receiveShadow = true; this.leaf.B.sortObjects = true; this.leaf.B.renderOrder = 1.2; }
     this.sWood = this._batch('flora:wood shadow', P.map((p) => p.wood[2]), n, wm, wd); this.sLeaf = lf.length ? this._batch('flora:leaf shadow', uniq(P.map((p) => p.leaf?.[2])), lf.length, lm, ld) : null; for (const s of [this.sWood, this.sLeaf]) if (s) shadowOnly(s.B);
-    this.n = n; this.cur = new Int8Array(n).fill(-2); this.x = new Float32Array(n); this.z = new Float32Array(n); this.k = new Float32Array(n); this.ids = [];
-    const put = (S, g, t) => { const i = S.B.addInstance(S.id.get(g)); S.B.setMatrixAt(i, t.m); S.B.setColorAt(i, _v4.set(t.corrupt, t.seed, t.heat, t.size)); return i; };
-    this.list.forEach((t, i) => { const e = t.m.elements; this.x[i] = e[12]; this.z[i] = e[14]; this.k[i] = t.size; const p = t.proto; this.ids.push({ w: put(this.wood, p.wood[0], t), wg: p.wood.map((g) => this.wood.id.get(g)), l: p.leaf ? put(this.leaf, p.leaf[0], t) : -1, lg: p.leaf?.map((g) => this.leaf.id.get(g)), f: p.flesh && t.corrupt > 0.32 ? put(this.wood, p.flesh[0], t) : -1, fg: p.flesh?.map((g) => this.wood.id.get(g)), sw: put(this.sWood, p.wood[2], t), sl: p.leaf ? put(this.sLeaf, p.leaf[2], t) : -1, imp: impostors?.add(t) ?? -1 }); });
+    this.n = n; this.key = new Int16Array(n).fill(-1); this.x = new Float32Array(n); this.z = new Float32Array(n); this.k = new Float32Array(n); this.ids = []; this.col = [];
+    const put = (S, g, c, m) => { const i = S.B.addInstance(S.id.get(g)); S.B.setMatrixAt(i, m); S.B.setColorAt(i, c); return i; };
+    this.list.forEach((t, i) => {
+      const e = t.m.elements, p = t.proto, c = new THREE.Vector4(t.corrupt, t.seed, i + Math.min(1, t.heat) * 0.98, 1), w = (S, g) => put(S, g, c, t.m); this.x[i] = e[12]; this.z[i] = e[14]; this.k[i] = t.size; this.col.push(c);
+      this.ids.push({ w: [w(this.wood, p.wood[0]), w(this.wood, p.wood[0])], wg: p.wood.map((g) => this.wood.id.get(g)), l: p.leaf ? [w(this.leaf, p.leaf[0]), w(this.leaf, p.leaf[0])] : null, lg: p.leaf?.map((g) => this.leaf.id.get(g)), f: meat(t) ? w(this.wood, p.flesh[0]) : -1, fg: p.flesh?.map((g) => this.wood.id.get(g)), sw: w(this.sWood, p.wood[2]), sl: p.leaf ? w(this.sLeaf, p.leaf[2]) : -1, imp: impostors?.add(t) ?? -1 }); });
     this.impostors = impostors; this.mats = [wm, lm]; this.list = null;
   }
-  update(p, force) { if (!this.n || (!force && (p.x - this.last.x) ** 2 + (p.z - this.last.z) ** 2 < 4)) return; this.last.copy(p); const L = this.lod, W = this.wood.B, F = this.leaf?.B, I = this.impostors;
-    for (let i = 0; i < this.n; i++) { const d = Math.hypot(this.x[i] - p.x, this.z[i] - p.z), k = this.k[i], c = this.cur[i], h = c === -2 ? 0 : 2, l = d < L[0] * k + (c <= 0 ? h : -h) ? 0 : d < L[1] * k + (c <= 1 ? h : -h) ? 1 : d < (I && this.ids[i].imp >= 0 ? L[2] * k + (c <= 2 ? h : -h) : 260) ? 2 : 3; if (l === c) continue; const o = this.ids[i], on = l < 3; W.setVisibleAt(o.w, on); if (on) W.setGeometryIdAt(o.w, o.wg[l]); if (o.l >= 0) { F.setVisibleAt(o.l, on); if (on) F.setGeometryIdAt(o.l, o.lg[l]); } if (o.f >= 0) { W.setVisibleAt(o.f, l < 2); if (l < 2) W.setGeometryIdAt(o.f, o.fg[l]); } const sh = l < 2; this.sWood.B.setVisibleAt(o.sw, sh); if (o.sl >= 0) this.sLeaf.B.setVisibleAt(o.sl, sh); if (o.imp >= 0) I.show(o.imp, l === 3); this.cur[i] = l; }
-    I?.flush(); }
+  /** Shows detail level l (or nothing) in place s of tree i, at dither strength f. */
+  _show(i, s, l, f) { const o = this.ids[i], c = this.col[i], on = l < 3, W = this.wood.B; c.w = f; W.setVisibleAt(o.w[s], on); if (on) { W.setGeometryIdAt(o.w[s], o.wg[l]); W.setColorAt(o.w[s], c); } if (o.l) { const F = this.leaf.B; F.setVisibleAt(o.l[s], on); if (on) { F.setGeometryIdAt(o.l[s], o.lg[l]); F.setColorAt(o.l[s], c); } } }
+  update(p, force) {
+    if (!this.n || (!force && (p.x - this.last.x) ** 2 + (p.z - this.last.z) ** 2 < 0.2)) return; this.last.copy(p); const L = this.lod, I = this.impostors, W = this.wood.B;
+    for (let i = 0; i < this.n; i++) {
+      const o = this.ids[i], d = Math.hypot(this.x[i] - p.x, this.z[i] - p.z), k = this.k[i], far = I && o.imp >= 0; let l = 3, f = 0;
+      for (let j = 0; j < 3; j++) { const e = j < 2 || far ? L[j] * k : 260, h = e * BAND; if (d < e + h) { l = j; if (d > e - h) f = Math.min(15, Math.max(1, Math.round(((d - e + h) / (2 * h)) * 16))); break; } }
+      const key = l * 16 + f; if (key === this.key[i]) continue; const pl = this.key[i] < 0 ? 9 : this.key[i] >> 4; this.key[i] = key; const t = f / 16;
+      const a = Math.min(1, 2 - 2 * t), b = Math.min(1, 2 * t); this._show(i, 0, l, f ? a : 1); this._show(i, 1, f ? l + 1 : 3, b); if (far) I.show(o.imp, l === 3 ? 1 : l === 2 && f ? b : 0);
+      if (l !== pl) { if (o.f >= 0) { W.setVisibleAt(o.f, l < 2); if (l < 2) W.setGeometryIdAt(o.f, o.fg[l]); } const sh = l < 2; this.sWood.B.setVisibleAt(o.sw, sh); if (o.sl >= 0) this.sLeaf.B.setVisibleAt(o.sl, sh); }
+    }
+    I?.flush();
+  }
 }
 
 /** All instances of one plant model. Sorted into cells of 12 m; each update copies what the camera can see into the instance buffers. */
@@ -38,16 +61,16 @@ class Kind {
   update(p, frustum, scale) { const { d, cells, mesh } = this, far = this.far * scale, [n0, n1] = this.near, S = 10; for (let l = 0; l < mesh.length; l++) mesh[l].userData.n = 0;
     let m = 0; const { ord, dist } = this; for (let k = 0; k < this.nc; k++) { const o = k * 6, dd = Math.hypot(cells[o] - p.x, cells[o + 2] - p.z) - cells[o + 3]; if (dd > far * 1.5) continue; let i = m++; while (i > 0 && dist[ord[i - 1]] > dd) { ord[i] = ord[i - 1]; i--; } ord[i] = k; dist[k] = dd; } // nearest first, so hidden leaves are never shaded
     for (let e = 0; e < m; e++) { const k = ord[e], o = k * 6, x = cells[o], y = cells[o + 1], z = cells[o + 2], r = cells[o + 3], dd = dist[k]; _s.center.set(x, y, z); _s.radius = r + 1.5; const vis = frustum.intersectsSphere(_s), sh = mesh.length > 3 && dd < 30; if (!vis && !sh) continue;
-      for (let i = cells[o + 4], e = i + cells[o + 5]; i < e; i++) { const j = i * S, D = Math.hypot(d[j] - p.x, d[j + 1] - p.y, d[j + 2] - p.z), sc = d[j + 3], fr = far * d[j + 7] * Math.min(1.5, Math.max(0.6, sc)); if (D > fr) continue; const q = D / Math.max(0.5, sc), l = q < n0 ? 0 : q < n1 ? 1 : 2, fade = Math.min(1, (fr - D) / (fr * 0.18));
-        if (vis) this._put(mesh[l], j, fade); if (sh && D < 30) this._put(mesh[3], j, 1); } }
+      for (let i = cells[o + 4], e = i + cells[o + 5]; i < e; i++) { const j = i * S, D = Math.hypot(d[j] - p.x, d[j + 1] - p.y, d[j + 2] - p.z), sc = d[j + 3], fr = far * d[j + 7] * Math.min(1.5, Math.max(0.6, sc)); if (D > fr) continue; const q = D / Math.max(0.5, sc), fade = Math.min(1, (fr - D) / (fr * 0.18));
+        if (vis) { const e0 = q < n0 * (1 + BAND) ? n0 : n1, a = e0 === n0 ? 0 : 1, b = n1 > n0 && a === 0 ? 1 : 2, t = (q - e0 * (1 - BAND)) / (e0 * 2 * BAND); if (t <= 0) this._put(mesh[a], j, fade); else if (t >= 1) this._put(mesh[2], j, fade); else { this._put(mesh[a], j, Math.min(1, 2 - 2 * t)); this._put(mesh[b], j, Math.min(1, 2 * t)); } } if (sh && D < 30) this._put(mesh[3], j, 1); } }
     for (let l = 0; l < mesh.length; l++) { const m = mesh[l], u = m.userData; if (l < 3) m.geometry.instanceCount = u.n; if (!u.n) continue; for (const a of [u.a, u.b, u.c]) { a.clearUpdateRanges(); a.addUpdateRange(0, u.n * a.itemSize); a.needsUpdate = true; } } }
-  _put(m, j, fade) { const u = m.userData, i = u.n; if (i >= u.cap) return; const d = this.d, A = u.a.array, B = u.b.array, N = u.c.array; A[i * 4] = d[j]; A[i * 4 + 1] = d[j + 1]; A[i * 4 + 2] = d[j + 2]; A[i * 4 + 3] = d[j + 3] * (0.25 + 0.75 * fade); B[i * 4] = d[j + 4]; B[i * 4 + 1] = d[j + 5]; B[i * 4 + 2] = d[j + 6]; B[i * 4 + 3] = fade; N[i * 2] = d[j + 8]; N[i * 2 + 1] = d[j + 9]; u.n++; }
+  _put(m, j, fade) { const u = m.userData, i = u.n; if (i >= u.cap) return; const d = this.d, A = u.a.array, B = u.b.array, N = u.c.array; A[i * 4] = d[j]; A[i * 4 + 1] = d[j + 1]; A[i * 4 + 2] = d[j + 2]; A[i * 4 + 3] = d[j + 3]; B[i * 4] = d[j + 4]; B[i * 4 + 1] = d[j + 5]; B[i * 4 + 2] = d[j + 6]; B[i * 4 + 3] = fade; N[i * 2] = d[j + 8]; N[i * 2 + 1] = d[j + 9]; u.n++; }
 }
 export class Plants {
   constructor(root) { this.root = root; this.kinds = new Map(); this.pos = new THREE.Vector3(1e9, 0, 0); this.dir = new THREE.Vector3(); this.scale = 1; this.mats = {}; this.fov = 0; }
   kind(name, variant, make) { const k = `${name}${variant}`; let K = this.kinds.get(k); if (!K) { const s = SPEC[name], key = `${s.stiff || 0.02}`, m = (this.mats[key] ||= (() => { const mat = leafMaterial('POOL', { stiff: s.stiff || 0.02, flut: 0.028, droop: 0.95, loss: 0.28 }); return { mat, dep: depthMaterial('POOL', true, mat) }; })()); K = new Kind(this.root, name, make(), 0, m.mat, s.shadow ? m.dep : null); this.kinds.set(k, K); } return K; }
   finish() { for (const K of this.kinds.values()) K.finish(); this.all = [...this.kinds.values()]; this.pos.set(1e9, 0, 0); }
-  update(p, cam, force) { if (!this.all) return; cam.getWorldDirection(_d); if (!force && this.fov === cam.fov && this.pos.distanceToSquared(cam.position) < 0.5 && _d.dot(this.dir) > 0.9995) return; this.pos.copy(cam.position); this.dir.copy(_d); this.fov = cam.fov; cam.updateMatrixWorld(); _m.copy(cam.projectionMatrix); _m.elements[0] *= 0.93; _m.elements[5] *= 0.93; _m.multiply(_d4.copy(cam.matrixWorld).invert()); _f.setFromProjectionMatrix(_m); for (let i = 0; i < this.all.length; i++) this.all[i].update(cam.position, _f, this.scale); }
+  update(p, cam, force) { if (!this.all) return; cam.getWorldDirection(_d); if (!force && this.fov === cam.fov && this.pos.distanceToSquared(cam.position) < 0.12 && _d.dot(this.dir) > 0.9995) return; this.pos.copy(cam.position); this.dir.copy(_d); this.fov = cam.fov; cam.updateMatrixWorld(); _m.copy(cam.projectionMatrix); _m.elements[0] *= 0.93; _m.elements[5] *= 0.93; _m.multiply(_d4.copy(cam.matrixWorld).invert()); _f.setFromProjectionMatrix(_m); for (let i = 0; i < this.all.length; i++) this.all[i].update(cam.position, _f, this.scale); }
   get count() { let n = 0; for (const K of this.kinds.values()) n += K.n || 0; return n; }
 }
 const _d4 = new THREE.Matrix4();

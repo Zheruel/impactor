@@ -1,0 +1,6 @@
+Use: texture cutout for real-time 3D foliage cards in a photoreal dark jungle game
+Subject: One curtain of hanging moss (old man's beard lichen and long hanging fern moss) exactly from the front: many fine grey-green and deep green strands hang straight down from the top edge, dense at the top, thinning out into separate long wispy tips of different lengths near the bottom.
+Composition: orthographic from the front, one curtain, attached along the full top edge, strands hang down to near the bottom edge.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, natural muted colour, no painterly look, no 3D render look.
+Lighting: perfectly flat even diffuse overcast light, no cast shadows, no strong highlights, no rim light.
+Avoid: text, labels, ruler, people, frame, border, pot.

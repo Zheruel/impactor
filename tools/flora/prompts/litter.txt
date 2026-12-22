@@ -1,0 +1,6 @@
+Use: texture cutout for real-time 3D in a photoreal dark jungle game
+Subject: One irregular patch of wet rainforest floor litter seen exactly from above: many overlapping fallen dead leaves of different kinds and sizes, dark brown, umber, grey-brown, a few still dull olive, some skeletonised, with thin twigs, bits of bark and a few crumbs of soil between them. Dense in the middle, breaking up into single separate leaves toward a very ragged outline.
+Composition: orthographic from directly above, one patch, centred, filling most of the frame.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, natural muted colour, no painterly look, no 3D render look.
+Lighting: perfectly flat even diffuse overcast light, no cast shadows, no strong highlights, no rim light.
+Avoid: text, labels, ruler, people, frame, border, pot.
