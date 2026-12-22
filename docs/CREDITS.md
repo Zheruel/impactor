@@ -220,3 +220,7 @@ From [iNaturalist](https://www.inaturalist.org) observations. Changed: cleaned, 
 ## Intro pictures
 
 `public/tex/intro2/kharn.webp`, `canopy.webp`, `wound.webp` and `leaves.webp` were generated for this project with an image model.
+
+## Flora kit
+
+`public/tex/flora/`: `leaf_a.webp` + `leaf_n.webp` (leaf atlas: colour, alpha, normals, roughness, translucency), `fall.webp`, `lava.webp`. The plant cutouts, the waterfall and the lava crust were generated for this game with an image model; normals, roughness and translucency are derived from them. No third-party files. Bark, moss, flesh and char come from `public/tex/pbr` (see above).

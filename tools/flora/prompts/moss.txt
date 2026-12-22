@@ -1,0 +1,6 @@
+Use: texture cutout for real-time 3D in a photoreal dark jungle game
+Subject: One irregular patch of lush wet green rainforest moss seen exactly from above, made of cushion moss and feathery fern moss with a few tiny leaves, very ragged feathery outline, filling most of the frame.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, no painterly look, no 3D render look.
+Composition: orthographic from directly above, one patch, centred.
+Lighting: perfectly flat even diffuse light, no cast shadows, no strong highlights.
+Avoid: text, labels, ruler, people, frame, border.

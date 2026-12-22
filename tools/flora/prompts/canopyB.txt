@@ -1,0 +1,6 @@
+Use: botanical cutout texture for real-time 3D foliage cards in a photoreal game.
+Subject: One long drooping leafy branch of a tropical rainforest tree, lying flat. A thin brown twig enters at the left centre edge and runs to the right with many side twigs, carrying about 130 small narrow pointed leaves in layered irregular sprays, ragged open outline, gaps between the sprays. Leaves are small compared with the frame. Dark and medium greens.
+Style: high resolution photographic flatbed scan of a real plant, extremely sharp, real leaf veins and tiny blemishes, natural not oversaturated colour.
+Composition: orthographic, straight from the front, exactly one specimen, centred, upright, fills the full height of the frame, nothing cropped at the left, right and top.
+Lighting: perfectly flat even diffuse scanner light, no cast shadows, no strong highlights, no rim light.
+Avoid: text, labels, ruler, pot, soil, extra specimens, blur, painterly look, 3D render look.

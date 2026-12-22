@@ -1,0 +1,6 @@
+Use: botanical cutout texture for real-time 3D foliage cards in a photoreal game.
+Subject: One single complete giant banana leaf, lying perfectly flat. Thick pale green midrib from the bottom centre edge to the tip at the top, wide glossy green blade with fine parallel side veins, several natural tears from the edge toward the midrib along the veins, a slightly brown dry margin in a few places.
+Style: high resolution photographic flatbed scan of a real plant, extremely sharp, real leaf veins and tiny blemishes, natural not oversaturated colour.
+Composition: orthographic, straight from the front, exactly one specimen, centred, upright, fills the full height of the frame, nothing cropped at the left, right and top.
+Lighting: perfectly flat even diffuse scanner light, no cast shadows, no strong highlights, no rim light.
+Avoid: text, labels, ruler, pot, soil, extra specimens, blur, painterly look, 3D render look.

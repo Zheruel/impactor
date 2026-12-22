@@ -1,0 +1,6 @@
+Use: tiling texture for a waterfall in a real-time 3D game
+Subject: A tall curtain of falling white water in front of absolute black, exactly from the front, frozen with a fast shutter: long vertical ropes and veils of water breaking into droplets and lace, denser in some columns, black gaps between them, same look from top to bottom, no top edge, no bottom edge, no rocks.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, no painterly look, no 3D render look.
+Composition: fills the whole frame edge to edge, uniform from top to bottom, vertical flow only.
+Lighting: cold soft backlight, neutral white water on pure black.
+Avoid: text, labels, ruler, people, frame, border.

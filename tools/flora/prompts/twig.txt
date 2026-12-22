@@ -1,0 +1,6 @@
+Use: texture cutout for real-time 3D in a photoreal dark jungle game
+Subject: One burnt bare branch end, charred black, leafless, entering at the bottom centre edge and forking again and again into many crooked thin black twigs that fan out over the whole frame. Dull charcoal black with grey ash on some edges.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, no painterly look, no 3D render look.
+Composition: orthographic, straight from the front, one specimen, centred, fills the frame, nothing cropped at the left, right and top.
+Lighting: perfectly flat even diffuse light, no cast shadows, no strong highlights.
+Avoid: text, labels, ruler, people, frame, border.

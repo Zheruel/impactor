@@ -1,0 +1,6 @@
+Use: seamless tiling texture for a real-time 3D game
+Subject: Surface of slowly flowing lava from directly above: dark cooled crust plates, rounded and wrinkled, separated by a branching network of bright glowing orange and yellow molten seams of different widths. About one quarter molten, three quarters dark crust.
+Style: high resolution photograph, extremely sharp, natural detail, photoreal, no painterly look, no 3D render look.
+Composition: exactly from above, fills the whole frame, even density everywhere, tiles seamlessly on all four sides.
+Lighting: only the lava itself glows, dark crust in dim neutral light.
+Avoid: text, labels, ruler, people, frame, border.
