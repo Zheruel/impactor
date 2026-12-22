@@ -46,7 +46,6 @@
 .blk .cx { opacity: .4; } .guard { opacity: 0; fill: var(--bone); stroke: var(--ink); stroke-width: 2.2; paint-order: stroke; transform: scale(1.25); transition: opacity .08s, transform .1s ease-out; } .blk .guard { opacity: .95; transform: none; }
 .hm { opacity: 0; stroke: var(--ink); stroke-width: 2; paint-order: stroke; fill: #fff6e4; } .hm-crit { fill: #ffb12e; } .hm-kill { fill: #ff2410; stroke: #1c0202; } .hm-kill .bits { fill: #fff0cc; } .hm-armor { fill: #aeb6bd; }
 .tallyk { opacity: 0; } .pip { fill: none; } .pip.on { fill: #ff2410; stroke: var(--ink); stroke-width: 2.4; paint-order: stroke; }
-.mword { position: absolute; left: 0; top: calc(var(--u) * 78); translate: -50% 0; opacity: 0; white-space: nowrap; }
 .pring, .ptxt, .pflash { opacity: 0; } .pring { fill: var(--parry); stroke: rgb(2 30 30 / .7); stroke-width: 1.6; paint-order: stroke; } .pring.two { fill: #d8fff8; }
 .pflash { width: calc(var(--u) * 460); height: calc(var(--u) * 460); border-radius: 50%; background: radial-gradient(closest-side, transparent 12%, rgb(53 255 224 / .5) 36%, transparent); } .ptxt { translate: -50% calc(var(--u) * 100) !important; color: #dffff9; }
 

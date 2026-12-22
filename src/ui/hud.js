@@ -29,7 +29,7 @@ export function gauge(cls, w, ht) {
 
 const CROSS = { gravemaker: { base: 11, k: 26, arms: [0, 90, 180, 270].map((a) => [a, [[0, -1.1], [9, -1.1], [9, 1.1], [0, 1.1]]]), dot: [[[-1.2, 0], [0, -1.2], [1.2, 0], [0, 1.2]]] } };
 const MAG = 6;
-const MULTI = [[2, 'DOUBLE KILL'], [3, 'TRIPLE KILL'], [4, 'MULTI KILL']], MULTI_MS = 1300;
+const MULTI_MS = 1300;
 const LOW = 0.3;
 
 export function createHud() {
@@ -46,9 +46,9 @@ export function createHud() {
   const hm = {}, X = (len, w, inr) => [45, 135, 225, 315].map((a) => claw([[...polar(a, inr), w * 0.7], [...polar(a, inr + len * 0.8), w * 0.7]]));
   const sh = rng(5), bits = Array.from({ length: 8 }, (_, i) => { const [x, y] = polar(i / 8 * 360 + sh() * 40, sh.range(26, 37)); return rock(x, y, sh.range(1.6, 3.4), sh.range(1.2, 2.2), 5, i + 2, 0.4); });
   for (const [k, ...ps] of [['hit', P(X(11, 2.8, 9))], ['armor', P([45, 135, 225, 315].map((a) => claw([[...polar(a, 13, -7), 0], [...polar(a, 17), 3.4], [...polar(a, 13, 7), 0]])))], ['crit', P(X(17, 4.6, 8)), P(X(7, 1.6, 29))], ['kill', P(X(28, 6, 8)), P(bits, { class: 'bits' })]]) { hm[k] = box('-50 -50 100 100', 100, 100, 'hm hm-' + k, ...ps); cross.append(hm[k]); }
-  // rapid kills: one notch per kill on an arc under the crosshair, and a word from two up
-  const pips = Array.from({ length: 9 }, (_, i) => P([claw([[...polar(90 + (4 - i) * 7, 48), 3], [...polar(90 + (4 - i) * 7, 55), 3]])], { class: 'pip' })), tally = box('-80 -80 160 160', 160, 160, 'tallyk', ...pips), mword = h('mword'), mwords = MULTI.map(([, t]) => text(t, { size: 13, face: 'head', track: 12 }));
-  cross.append(guard, tally, mword);
+  // rapid kills: one notch per kill on an arc under the crosshair
+  const pips = Array.from({ length: 9 }, (_, i) => P([claw([[...polar(90 + (4 - i) * 7, 48), 3], [...polar(90 + (4 - i) * 7, 55), 3]])], { class: 'pip' })), tally = box('-80 -80 160 160', 160, 160, 'tallyk', ...pips);
+  cross.append(guard, tally);
 
   // ---- parry
   const ring = (n, r, w, l) => Array.from({ length: n }, (_, i) => { const t = i / n * 360, k = 180 / n; return claw([[...polar(t - k * 0.7, r + w * 0.5), w * 0.6], [...polar(t, r + w * 0.5), w * 0.6], [...polar(t + k * 0.7, r + w * 0.5), w * 0.6]]); });
@@ -87,7 +87,6 @@ export function createHud() {
   let bossNow = null, bossPh = 0, bossBar = null, bannerT = 0, promptNow = null, subT = 0, kills = 0, killAt = 0;
   const chain = () => {
       const n = Math.min(9, kills), off = (9 - n) >> 1; for (let i = 0; i < 9; i++) pips[i].classList.toggle('on', i >= off && i < off + n); play(tally, [{ opacity: 1, transform: 'scale(1.18)' }, { opacity: 1, transform: 'scale(1)', offset: 0.12 }, { opacity: 1, transform: 'scale(1)', offset: 0.75 }, { opacity: 0, transform: 'scale(.96)' }], MULTI_MS);
-      let w = 0; while (w < MULTI.length - 1 && kills >= MULTI[w + 1][0]) w++; if (mword.firstChild !== mwords[w]) mword.replaceChildren(mwords[w]); play(mword, [{ opacity: 1, transform: 'scale(1.45)' }, { opacity: 1, transform: 'scale(1)', offset: 0.1 }, { opacity: 1, transform: 'scale(1)', offset: 0.7 }, { opacity: 0, transform: 'scale(1)' }], MULTI_MS - 200);
   };
   return {
     el, set,

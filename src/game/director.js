@@ -4,6 +4,7 @@ import { rand, clamp } from '../core/util.js';
 import { say } from './lines.js';
 import { ORDER, ZONES, PROMPT } from './encounters.js';
 const V = THREE.Vector3, _a = new V(), HEAVY = new Set(['anky', 'warhorn', 'behemoth', 'rex']), sum = (w) => Object.values(w || {}).reduce((a, b) => a + b, 0);
+const TOTEM_HP = 640; // about three blasts from close by
 export class Director {
   constructor(g) { this.g = g; this.done = new Set(); this.zone = null; this.shown = new Set(); g.on('dazed', () => this.prompt('finish', 5)); g.on('parry', (p) => p.perfect && this.prompt('fury', 4)); g.on('bossPhase', (n) => { g.audio.intensity(3); }); this.clearState(); }
   clearState() { this.wave = -1; this.queue = []; this.qT = 0; this.active = false; this.promptT = 0; this.prompts = []; this.lull = 0; this.clearT = -1; this.packs = []; this.packAt = null; this.idleT = 0; this.broken = 0; this.addT = 5; }
@@ -37,7 +38,7 @@ export class Director {
   /** Stragglers must never hide or hold up a fight. */
   _rescue(dt, alive) { const g = this.g, c = this.cfg, march = c.mode === 'march'; for (const e of [...g.enemies.list]) { if (e.dead || e.boss || e.perch || !e.active || e.state === 'held') continue; if (march && e.dist > 85) { e.remove(); continue; } if (alive > 3 || this.queue.length || march) continue; e.lostT = e.los ? 0 : (e.lostT || 0) + dt; if (e.lostT > 9) { e.lostT = 0; const s = this.spot(e.type); e.pos.copy(s); e.vel.set(0, 0, 0); g.fx.spawn(s, 1); } } }
   /** State for a restart at the start of a zone. */
-  restore(name) { const i = ORDER.indexOf(name), g = this.g; this.done = new Set(ORDER.slice(0, i)); this.clearState(); this.zone = null; for (const [j, z] of ORDER.entries()) { const c = ZONES[z]; if (c.gate) this.gate(c.gate, j < i, true); } for (const t of g.world.totems || []) t.restore?.(); g.combat.resetProps(); }
+  restore(name) { const i = ORDER.indexOf(name), g = this.g; this.done = new Set(ORDER.slice(0, i)); this.clearState(); this.zone = null; for (const [j, z] of ORDER.entries()) { const c = ZONES[z]; if (c.gate) this.gate(c.gate, j < i, true); } for (const t of g.world.totems || []) { t.restore?.(); t.hp = t.maxHp = t.hp0 = TOTEM_HP; } g.combat.resetProps(); }
   update(dt) {
     const g = this.g, P = g.player; if (g.giant) { if (g.giant.dead || g.giant.gone) { g.giant = null; g.ui.boss(null); } else g.ui.boss('SHRINE-BEARER', g.giant.hp / g.giant.maxHp, 1, 1); } if (this.promptT > 0 && (this.promptT -= dt) <= 0) g.ui.prompt(null); if (P.dead) return;
     if (this.promptT <= 0 && this.prompts.length && (this.promptWait -= dt) <= 0) { const k = this.prompts.shift(); if (k !== 'finish') this.prompt(k, 6); this.promptWait = 5; }
