@@ -6,6 +6,8 @@ const _ray = new THREE.Ray(), _box = new THREE.Box3(), _seg = new THREE.Line3(),
 export class Physics {
   constructor(geometry) { this.geo = geometry; this.bvh = new MeshBVH(geometry, { maxLeafTris: 6 }); this.gates = []; }
   setGates(gates) { this.gates = Object.values(gates); }
+  /** True if a step would go into (or further into) a closed gate. Stepping out of one is always allowed. */
+  gateBlocks(x, z, nx, nz, r) { for (const g of this.gates) if (!g.isOpen) { const b = g.box; if (nx < b.min.x - r || nx > b.max.x + r || nz < b.min.z - r || nz > b.max.z + r) continue; const cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2, thinX = b.max.x - b.min.x < b.max.z - b.min.z; if (thinX ? Math.abs(nx - cx) <= Math.abs(x - cx) : Math.abs(nz - cz) <= Math.abs(z - cz)) return true; } return false; }
   /** Moves a capsule (pos = feet). Mutates pos and vel. Returns { grounded, wall }. */
   move(pos, vel, r, h, dt, wasGrounded) {
     const steps = Math.max(1, Math.ceil((vel.length() * dt) / (r * 0.4))), sdt = dt / steps; let grounded = false, wall = false;
