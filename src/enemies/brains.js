@@ -75,7 +75,7 @@ export class Warhorn extends Enemy {
 
 /** Swarm fodder: fast, fragile, attacks in packs without waiting for a turn, but only a few can be mid-leap at once. */
 export class Thrall extends Enemy {
-  static def = { type: 'thrall', space: 1.35, hp: 32, mass: 0.6, accel: 12, aim: 0, sfx: { cry: 'thrallCry', death: 'thrallDeath' }, roarTime: 0.3, deathTime: 1.1, small: true };
+  static def = { type: 'thrall', space: 1.35, hp: 26, mass: 0.6, accel: 12, aim: 0, sfx: { cry: 'thrallCry', death: 'thrallDeath' }, roarTime: 0.3, deathTime: 1.1, small: true };
   brain(dt) {
     const g = this.g, P = g.player, sp = 9.4 * this.speedMul; this.cd -= dt;
     if (this.state === 'move') { this.telegraph = 0; const s = Math.sin(this.toYaw), c = Math.cos(this.toYaw), w = Math.sin(g.E.time * 1.7 + this.phase * 3) * 0.55; if (this.dist > 6 || !this.los) { this.chase(sp); this.wish.x += c * w * sp * 0.5; this.wish.z -= s * w * sp * 0.5; } else { const hold = this.cd > 0 ? 4.2 : 1; const r = clamp((this.dist - hold) * 0.8, -1, 1); this.wish.set((s * r + c * this.side * 0.7) * sp * 0.8, 0, (c * r - s * this.side * 0.7) * sp * 0.8); } this.face(this.dist < 9 ? this.toYaw : Math.atan2(this.wish.x, this.wish.z), 11, dt); if (this.cd <= 0 && this.los && this.dist < (this.limp ? 2 : 5.4) && Math.abs(P.pos.y - this.pos.y) < 2.5 && this.take('swarm')) { this.start('leap', 0.62); g.audio.sfx('thrallLeap', { pos: this.pos }); this.hitDone = false; } }
