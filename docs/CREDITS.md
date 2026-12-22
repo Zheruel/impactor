@@ -204,8 +204,6 @@ From [iNaturalist](https://www.inaturalist.org) observations. Changed: cleaned, 
 
 ## Surface textures
 
-`public/tex/mat/` is baked from scans by [ambientCG](https://ambientcg.com) (CC0 1.0): Rock058, Rock060, Bark012, Metal064, Ground068, Ground110, Snow013, Lava005.
-
 ## Fonts
 
 | File | Font | Licence |
