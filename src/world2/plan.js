@@ -139,6 +139,19 @@ export function southY(x, z, fine = true) {
   if (fine) h += 0.05 * noise3(x * 0.9, 2, z * 0.9) + 0.03 * noise3(x * 2.1, 5, z * 2.1);
   const seam = smoothstep(-343, -349.5, z) * smoothstep(40, 30, Math.abs(x)); return lerp(h, 0, seam);
 }
+/** Dead corners behind pools and big trees, where one could stand but nobody could follow: [x, z, radius]. */
+const CORNERS = [[-35, -13.5, 6.5], [-12, 24, 6.5], [22, -34.5, 4], [24.5, -43.5, 3], [-24.5, 17, 3.6], [-29.5, -290.5, 6], [30.5, -290.5, 6], [32, -299, 3], [32, -340, 3.2], [-53, -73.5, 2.6], [-36.5, -51, 1.8]];
+/** The invisible fence round everything the player can reach in the south: negative inside, 0 on the fence. It runs along the foot of the banks (nobody can stand up there), over the rock spine
+ *  on both sides of the living gate, along the rim above the eastern river, and closes the seam to the temple half. tools/leaks.mjs checks it. */
+export const fence = (x, z) => {
+  if (z <= SEAM_Z) return -1; let f = southEdge(x, z) - lerp(1.2, 0.5, lowBank(x, z)); const ax = Math.abs(x), dz = Math.abs(z + 288.3);
+  if (dz < 5 && ax > 5) f = Math.max(f, Math.min(lerp(2.3, 4.8, smoothstep(40, 45, ax)) - dz, ax - 7.6));
+  for (const c of CORNERS) if (Math.abs(c[1] - z) < 9) f = Math.max(f, c[2] - Math.hypot(x - c[0], z - c[1]));
+  if (x > 3 && z < -297 && z > -345) f = Math.max(f, Math.min(lerp(-2.3, -0.3, smoothstep(-300, -340, z)) - southY(x, z, false) - 1, x - 4.6));
+  // western gorge: the walls above the two ramps. The river bed, the ramps and the side pocket stay open
+  if (x < -32 && z < -292 && z > -349) f = Math.max(f, Math.min(-33 - x, southY(x, z, false) + 10.3, polyline(GORGE.down, x, z) - 4.6, polyline(GORGE.up, x, z) - 4.6, polyline(POCKETS[4], x, z) - 3.4, Math.hypot(x - POCKETS[4][1][0], z - POCKETS[4][1][1]) - POCKETS[4][2] - 0.8));
+  return f;
+};
 /** Terrain outline of the south: the mesh covers x -210..210, z -350..60. */
 export const SOUTH = { x0: -210, x1: 210, z0: SEAM_Z, z1: 60, paths: PATHS };
 
