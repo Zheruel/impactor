@@ -1,12 +1,12 @@
 // Frame-time profile of a real fight played by the bot. node tools/perf.mjs [zone] [wave] [seconds] [WxH] [dpr]. Lists the slowest frames with likely causes.
 import { base } from './serve.mjs';
 import { chromium } from 'playwright-core';
-const [, , zone = 'courtyard', wave = '0', sec = '30', size = '1600x900', dpr = '1'] = process.argv, [width, height] = size.split('x').map(Number);
+const [, , zone = 'landfall', wave = '0', sec = '30', size = '1600x900', dpr = '1'] = process.argv, [width, height] = size.split('x').map(Number);
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
 const p = await (await b.newContext({ viewport: { width, height }, deviceScaleFactor: +dpr })).newPage(), errs = new Set(); p.on('pageerror', (e) => errs.add(String(e).slice(0, 300)));
 await p.goto(`${await base()}/index.html?bot=1&god=1&zone=${zone}`); await p.waitForFunction('window.READY===true', null, { timeout: 60000 });
 const r = await p.evaluate(async ([zone, wave, sec]) => {
-  const g = GAME, P = g.player, z = g.world.zones[zone], R = E.renderer; if (!z.enter.containsPoint(P.pos)) P.pos.set(z.center.x, z.center.y + 1, z.center.z + 12); await new Promise((r) => setTimeout(r, 1500)); while (g.director.wave < wave) g.director.next();
+  const g = GAME, P = g.player, z = g.world.zones[zone], R = E.renderer; if (!z.enter.containsPoint(P.pos)) P.pos.set(z.center.x, z.center.y + 1, z.center.z + 12); await new Promise((r) => setTimeout(r, 1500)); if (g.director.cfg?.waves) while (g.director.wave < wave) g.director.nextWave();
   const fr = [], parts = {}; let cpu = 0; const wrap = (o, k, n) => { const f = o[k].bind(o); o[k] = (...a) => { const t = performance.now(), x = f(...a); parts[n] = (parts[n] || 0) + performance.now() - t; return x; }; };
   const f = g.frame; g.frame = (x) => { const t = performance.now(); f(x); cpu = performance.now() - t; }; wrap(E, 'render', 'render'); wrap(g.enemies, 'update', 'enemies'); wrap(g.fx, 'update', 'fx'); wrap(g.nav, 'update', 'nav'); wrap(g.world, 'update', 'world'); wrap(g.projectiles, 'update', 'shots'); wrap(g.director, 'update', 'director'); wrap(g.pickups, 'update', 'pickups'); wrap(g.weapons, 'update', 'weapons'); wrap(g.vm, 'update', 'vm'); wrap(g.ui, 'hud', 'hud');
   let last = performance.now(), run = 1, tot = {}, prog = R.info.programs.length, geo = R.info.memory.geometries, tex = R.info.memory.textures, maxA = 0, tris = 0, calls = 0;
