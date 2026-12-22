@@ -38,7 +38,26 @@ const KINDS = {
   dirt: `vec3 f(vec2 u){ float n=fbm(u*9.,9.); vec3 v=voro(u*18.,18.,1.); float peb=(1.-smoothstep(.0,.5,v.x))*smoothstep(.55,1.,v.z); float d=dabs(u*8.,8.); vec3 c=voro(u*6.+n*.7,6.,1.); float crack=smoothstep(.0,.06,c.y-c.x);
     return vec3(.6*n+.2*peb+.22*crack, .2+.3*n+.25*d+.15*peb*v.z+.12*crack, crack*(.4+.6*n)); }`,
 };
-let cache = null;
+let cache = null; const targets = {};
+const VSQ = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+const PAINTED = ['stone', 'scales', 'bone', 'metal', 'bark', 'moss', 'flesh', 'dirt'];
+/** normal strength, and how much of the old procedural pattern stays on top (scales over wrinkled hide, grain on bone, fibres in flesh). */
+const MIX = { stone: [1, 0], scales: [0.9, 0.55], bone: [0.55, 0.6], metal: [1, 0.25], bark: [1, 0], moss: [1, 0.25], flesh: [0.8, 0.45], dirt: [1, 0] };
+/** Blends the scanned surfaces in public/tex/mat (CC0, ambientCG) into the SAME textures, so every existing material upgrades in place. */
+export async function loadPainted(renderer) {
+  const base = `${import.meta.env?.BASE_URL ?? './'}tex/mat/`, L = new THREE.TextureLoader();
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), cam = new THREE.Camera(), sc = new THREE.Scene(); quad.frustumCulled = false; sc.add(quad);
+  await Promise.all(PAINTED.map(async (k) => {
+    let t; try { t = await L.loadAsync(`${base}${k}.webp`); } catch { console.warn('texture missing', k); return; }
+    t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; const [nk, old] = MIX[k]; const keep = targets[k].clone(); renderer.initRenderTarget?.(keep);
+    const copy = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: targets[k].texture } }, vertexShader: VSQ, fragmentShader: 'uniform sampler2D t; varying vec2 vUv; void main(){ gl_FragColor = texture2D(t, vUv); }' });
+    const p0 = renderer.getRenderTarget(); quad.material = copy; renderer.setRenderTarget(keep); renderer.render(sc, cam); copy.dispose();
+    quad.material = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: t }, o: { value: keep.texture }, nk: { value: nk }, old: { value: old } }, vertexShader: VSQ,
+      fragmentShader: `uniform sampler2D t, o; uniform float nk, old; varying vec2 vUv; void main(){ vec2 u = vec2(clamp(vUv.x, .0005, .9995)*.5, vUv.y); vec4 a = texture2D(t, u); float c = texture2D(t, u + vec2(.5, 0.)).r; vec4 q = texture2D(o, vUv);
+        vec2 n = (a.xy*2.-1.)*nk + (q.xy*2.-1.)*old; n = clamp(n, -1., 1.); float tone = clamp(a.z + (q.z-.5)*old, 0., 1.); gl_FragColor = vec4(n*.5+.5, tone, clamp(c*mix(1., .35+.75*q.a, old), 0., 1.)); }` });
+    renderer.setRenderTarget(targets[k]); renderer.render(sc, cam); renderer.setRenderTarget(p0); quad.material.dispose(); t.dispose(); keep.dispose();
+  }));
+}
 /** Returns { stone, scales, bone, metal, bark, moss, flesh, dirt } textures. Call once with the renderer before creating materials. */
 export function buildTextures(renderer, size = 1024) {
   if (cache) return cache;
@@ -51,7 +70,7 @@ export function buildTextures(renderer, size = 1024) {
     quad.material = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: `${COMMON}\n${src}\nvoid main(){ float e=1./${size.toFixed(1)}; vec3 c=f(vUv); float hx=f(vUv+vec2(e,0.)).x-f(vUv-vec2(e,0.)).x; float hy=f(vUv+vec2(0.,e)).x-f(vUv-vec2(0.,e)).x; vec3 n=normalize(vec3(-hx,-hy,.1)); gl_FragColor=vec4(n.xy*.5+.5, clamp(c.y,0.,1.), clamp(c.z,0.,1.)); }` });
-    renderer.setRenderTarget(rt); renderer.render(sc, cam); quad.material.dispose(); cache[k] = rt.texture;
+    renderer.setRenderTarget(rt); renderer.render(sc, cam); quad.material.dispose(); cache[k] = rt.texture; targets[k] = rt;
   }
   renderer.setRenderTarget(prev);
   return cache;

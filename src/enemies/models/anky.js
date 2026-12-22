@@ -4,7 +4,7 @@ import { Sculpt } from '../../sculpt/sdf.js';
 import { horn, shard, plate, place, merge, tint, mirrorX } from '../../sculpt/parts.js';
 import { painted, clonePainted, PAL } from '../../render/materials.js';
 import { clamp, lerp, smoothstep, keys, damp, fbm3, ridge3, rng } from '../../core/util.js';
-import { fuse, skull, chain, turned, weather, boneHorn, meat, molten, vglow, hdr, flameGeo, flameMat, setFire, tame, Pose, Spring, Leg, Gait } from './shared-big.js';
+import { gored, woundRig, fuse, skull, chain, turned, weather, boneHorn, meat, molten, vglow, hdr, flameGeo, flameMat, setFire, tame, Pose, Spring, Leg, Gait } from './shared-big.js';
 
 const DEFS = [
   { name: 'root', pos: [0, 0, 0] }, { name: 'hips', parent: 'root', pos: [0, 1.3, -0.7] }, { name: 'chest', parent: 'hips', pos: [0, 1.3, 0.45] }, { name: 'neck', parent: 'chest', pos: [0, 1.15, 1.3] }, { name: 'head', parent: 'neck', pos: [0, 1.08, 1.75] }, { name: 'jaw', parent: 'head', pos: [0, 0.93, 1.95] },
@@ -104,8 +104,8 @@ function turnedOn(a, b, rings) { const A = new THREE.Vector3(...a), d = new THRE
 
 let mm = null;
 const masters = () => mm || (mm = {
-  skin: tame(molten({ tex: 'scales', scale: 0.85, rough: 0.72, bump: 1.1, rim: 0.8, crackScale: 0.42, crack: 0.62, hot: 1 }), 0.16, 0.03), shell: tame(painted({ tex: 'stone', space: 'object', scale: 0.75, rough: 0.42, metal: 0.1, bump: 0.8, contrast: 1.15, rim: 1.1 }), 1.0, 0.03),
-  bone: tame(molten({ tex: 'bone', scale: 1.1, rough: 0.62, rim: 0.8, crackScale: 0.7, crack: 0.55, hot: 1, tele: 2.6, teleMask: true }), 0.2, 0.02), iron: tame(painted({ tex: 'metal', space: 'object', scale: 1.1, rough: 0.5, metal: 0.45, bump: 1.2, rim: 0.9 }), 0.2, 0.04),
+  skin: gored(tame(molten({ tex: 'scales', scale: 0.85, rough: 0.72, bump: 1.1, rim: 0.8, crackScale: 0.42, crack: 0.62, hot: 1 }), 0.16, 0.03)), shell: tame(painted({ tex: 'stone', space: 'object', scale: 0.75, rough: 0.42, metal: 0.1, bump: 0.8, contrast: 1.15, rim: 1.1 }), 1.0, 0.03),
+  bone: gored(tame(molten({ tex: 'bone', scale: 1.1, rough: 0.62, rim: 0.8, crackScale: 0.7, crack: 0.55, hot: 1, tele: 2.6, teleMask: true }), 0.2, 0.02)), iron: tame(painted({ tex: 'metal', space: 'object', scale: 1.1, rough: 0.5, metal: 0.45, bump: 1.2, rim: 0.9 }), 0.2, 0.04),
   debris: painted({ tex: 'stone', space: 'object', scale: 0.75, rough: 0.42, metal: 0.1, bump: 0.8, contrast: 1.15, rim: 1.1 }),
 });
 const NAMES = ('y z yaw pitch roll chP chY chR nP nY hP hY hR jaw ffw ffyL ffyR ffz ffx rfw rfx rfz rfy lean hot fire belly dead ' + [1, 2, 3, 4, 5].map((i) => `ty${i} tp${i}`).join(' ')).split(' ');
@@ -174,6 +174,7 @@ export function createAnky() {
     setFire(fm, (broken ? 0 : clamp(0.75 + heat + o[C.fire] * 0.8, 0, 1.7)) * fade * (1 - o[C.dead]), broken ? clamp(1 + o[C.fire] * 0.5, 0, 1.6) * fade * (1 - o[C.dead] * 0.8) : 0, clamp(o[C.fire] * 1.1, 0, 1.3) * fade * (1 - o[C.dead]), tele * fade); extras[0].visible = fade > 0.02 && dis < 0.6; fm.uniforms.uLean.value.set(-Math.sin(root.rotation.y), 0, -Math.cos(root.rotation.y)).multiplyScalar(clamp((p.speed || 0) * 0.09, -0.6, 0.9));
   };
   rig.dispose = () => { for (const k in m) m[k].dispose(); fm.dispose(); mesh.skeleton.dispose(); };
+  woundRig(rig, [m.skin, m.bone], ['neck', 'head', 'tail1', 'tail2', 'tail3'], { r: 0.13, max: 0.34, kick: 6 });
   return rig;
 }
 let gb = null;

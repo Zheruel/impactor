@@ -7,7 +7,7 @@ export const M4 = (pos = [0, 0, 0], rot = [0, 0, 0], scale = 1) => new THREE.Mat
 
 /** Flat-shaded triangle soup writer with colour, baked weights and uv. Faces are counter-clockwise from outside. */
 export class Soup {
-  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.b = []; this.col = [1, 1, 1]; this.mag = 0; }
+  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.b = []; this.col = [1, 1, 1]; this.mag = 0; this.hi = 0.98; }
   color(hex, k = 1) { _c.set(hex); this.col = [_c.r * k, _c.g * k, _c.b * k]; return this; }
   _v(a, nx, ny, nz, u, v, k = 1) { this.p.push(a[0], a[1], a[2]); this.n.push(nx, ny, nz); this.c.push(this.col[0] * k, this.col[1] * k, this.col[2] * k); this.u.push(u, v); this.b.push(0, this.mag); }
   tri(a, b, c, uv = null, k = null) { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; const U = uv || [[0, 0], [0, 0], [0, 0]], K = k || [1, 1, 1]; this._v(a, x, y, z, ...U[0], K[0]); this._v(b, x, y, z, ...U[1], K[1]); this._v(c, x, y, z, ...U[2], K[2]); }
@@ -18,7 +18,7 @@ export class Soup {
     const X = w / 2, Z = d / 2, b = Math.min(bev, w * 0.3, d * 0.3, h * 0.4), T = (x, y, z) => { _v.set(x, y, z).applyMatrix4(m); return [_v.x, _v.y, _v.z]; }, K = [ao, ao, 1, 1];
     const R = [[-X + b, Z], [X - b, Z], [X, Z - b], [X, -Z + b], [X - b, -Z], [-X + b, -Z], [-X, -Z + b], [-X, Z - b]], q = (i, y) => T(R[i % 8][0], y, R[i % 8][1]);
     const sx = (X - b) / X, sz = (Z - b) / Z, t = (i) => T(R[i % 8][0] * sx, h, R[i % 8][1] * sz);
-    for (let i = 0; i < 8; i++) { this.quad(q(i, 0), q(i + 1, 0), q(i + 1, h - b), q(i, h - b), null, K); this.quad(q(i, h - b), q(i + 1, h - b), t(i + 1), t(i), null, [1.12, 1.12, 1.12, 1.12]); }
+    for (let i = 0; i < 8; i++) { this.quad(q(i, 0), q(i + 1, 0), q(i + 1, h - b), q(i, h - b), null, K); this.quad(q(i, h - b), q(i + 1, h - b), t(i + 1), t(i), null, [this.hi, this.hi, this.hi, this.hi]); }
     for (let i = 1; i < 7; i++) this.tri(t(0), t(i), t(i + 1)); return this;
   }
   /** Tapered n-gon drum between two rings. */
@@ -72,7 +72,7 @@ export class Kit {
     }
     this.buckets.clear(); this.soups.clear();
   }
-  _static(mesh, opt) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); this.root.add(mesh); this.chunks.push({ mesh, far: opt.far ?? 0, sphere: mesh.isInstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere }); }
+  _static(mesh, opt) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); this.root.add(mesh); if (opt.far) mesh.userData.far = opt.far; this.chunks.push({ mesh, far: opt.far ?? 0, sphere: mesh.isInstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere }); }
   /** items: [{ m: Matrix4, c?: hex, k?: brightness }]. Baked light is sampled once per instance. */
   instances(mat, chunk, geo, items, { cast = true, far = 0, sway = false, base = 0.6 } = {}) {
     if (!items.length) return null; const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.boundingSphere = geo.boundingSphere; g.boundingBox = geo.boundingBox; if (!g.boundingSphere) g.computeBoundingSphere();

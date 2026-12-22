@@ -1,7 +1,8 @@
 // Asserts the core combat rules in a real browser with placeholder art. Runs in parallel pages, about 20 s. Needs the dev server.
+import { base } from './serve.mjs';
 import { chromium } from 'playwright-core';
-const URL = 'http://localhost:5199/index.html?stub=ui,audio,world,raptor,spitter,anky,ptero,rex,vm,hero&noaudio&zone=crater';
-const PRE = `const g=GAME,P=g.player,I=g.input,V=THREE_V; g.director.update=()=>{}; g.enemies.clear(); g.projectiles.clear(); const wait=(s)=>new Promise(r=>{const t=g.E.time+s;const k=()=>g.E.time>=t?r():requestAnimationFrame(k);k();}); const press=(a)=>{I.now=performance.now()/1000;I.down[a]=true;I.pressed[a]=I.now;}, rel=(a)=>{I.down[a]=false;}; P.spawn(new V(0,0,0),0); const foe=(k,z,x=0)=>{const e=g.spawnEnemy(k,new V(x,0,z),0); e.brain=()=>{}; e.state='move'; e.action=null; e.active=true; return e;}; await wait(.1);`;
+const URL = await base() + '/index.html?stub=ui,audio,world,raptor,spitter,anky,ptero,rex,thrall,behemoth,vm,hero&noaudio&zone=crater';
+const PRE = `const g=GAME,P=g.player,I=g.input,V=THREE_V; g.director.update=()=>{}; g.enemies.clear(); g.projectiles.clear(); const wait=(s)=>new Promise(r=>{const t=g.E.time+s;const k=()=>g.E.time>=t?r():requestAnimationFrame(k);k();}); const press=(a)=>{I.down[a]=true;I.pressed[a]=I.now;}, rel=(a)=>{I.down[a]=false;}; P.spawn(new V(0,0,0),0); const foe=(k,z,x=0)=>{const e=g.spawnEnemy(k,new V(x,0,z),0); e.brain=()=>{}; e.state='move'; e.action=null; e.active=true; return e;}; await wait(.1);`;
 const T = {
   'parry reflects a cyan shot and kills or hurts the shooter': `const e=foe('spitter',-14); const h=e.hp; g.projectiles.spawn({pos:new V(0,1.5,-13),dir:new V(0,-.02,1),speed:20,dmg:20,parryable:true,owner:e}); const k=setInterval(()=>{const p=g.projectiles.list[0]; if(p&&!p.back&&p.pos.z>-4.2){press('block');clearInterval(k)}},4); await wait(1.4); return P.stats.parries===1&&e.hp<h&&P.hp===100;`,
   'orange shot is blocked, not parried': `g.projectiles.spawn({pos:new V(0,1.4,-9),dir:new V(0,0,1),speed:18,dmg:20}); press('block'); await wait(.9); return P.stats.parries===0&&P.hp===100&&P.shield<1.0;`,
@@ -17,6 +18,16 @@ const T = {
   'melee refunds shells': `const e=foe('anky',-4.2); e.shell=false; g.weapons.ammo.shells=5; press('melee'); await wait(.4); return g.weapons.ammo.shells>5&&P.melee<3;`,
   'jump clears an enemy shockwave': `press('jump'); g.enemyWave(new V(0,0,-5),20,14,30); await wait(1.1); return P.hp===100;`,
   'standing still in a shockwave hurts': `g.enemyWave(new V(0,0,-5),20,14,30); await wait(1.1); return P.hp<100;`,
+  'a raised shield bats a leaping thrall away': `const e=foe('thrall',-2); const B=Object.getPrototypeOf(e).brain; e.brain=B; e.pos.set(0,0,-3.4); e.cd=0; e.los=true; press('block'); let up=0; for(let i=0;i<50&&!up;i++){await wait(.05); if(e.launched) up=1;} return !!up&&P.hp===100;`,
+  'one shotgun blast clears several thralls': `const l=[-.9,0,.9].map(x=>foe('thrall',-4.5,x)); P.pitch=-.2; await wait(.05); press('fire'); await wait(.4); return l.filter(e=>e.dead).length>=2;`,
+  'pellets punch through a line of thralls': `const l=[-4,-5.4,-6.8].map(z=>foe('thrall',z)); P.pitch=-.18; await wait(.05); press('fire'); await wait(.4); return l.filter(e=>e.dead).length>=2;`,
+  'thrown shield ricochets through a scattered swarm': `const l=[[-7,-2],[-9,2.5],[-12,-2.5],[-14,2],[-16,-1]].map(([z,x])=>foe('thrall',z,x)); P.yaw=.27; await wait(.03); press('throw'); await wait(2.6); return l.filter(e=>e.dead).length>=4&&!P.shieldOut;`,
+  'sprinting rams swarm bodies aside': `const e=foe('thrall',-5); I.down.fwd=I.down.sprint=true; let up=0; for(let i=0;i<40&&!up;i++){await wait(.03); if(e.launched||e.dead) up=1;} return !!up;`,
+  'a perfect parry loads a burning shell': `const e=foe('anky',-6); e.shell=false; press('block'); await wait(.03); P.struck(5,e.pos,{parryable:true,source:null}); const f=P.fury>0; rel('block'); await wait(.5); const h=e.hp; press('fire'); await wait(.25); return f&&P.fury===0&&h-e.hp>250;`,
+  'a kneeling giant can be gored once': `const e=foe('behemoth',-5.5); e.stagger(3); await wait(.05); const h=e.hp; press('melee'); await wait(.5); const d=h-e.hp; return d>=380&&!e.gore();`,
+  'a press during a slow frame still counts': `const e=foe('raptor',-4); press('fire'); const t=performance.now(); while(performance.now()-t<300); await wait(.35); return e.dead;`,
+  'parrying the giant opens it up': `const e=foe('behemoth',-6); const h=e.hp; press('block'); await wait(.05); const r=P.struck(34,e.pos,{parryable:true,source:e}); return r==='parry'&&e.stun>2&&e.hp<h-100;`,
+  'the giant tramples and throws its own swarm': `const e=foe('behemoth',-14), l=[-2,2].map(x=>foe('thrall',-11,x)); e.brain=Object.getPrototypeOf(e).brain; e.start('sweep',.6); e.hitDone=false; await wait(.6); return l.some(t=>t.launched||t.dead);`,
   'closed gate blocks movement': `P.spawn(new V(0,0,-18),0); press('fwd'); await wait(1.4); return P.pos.z>-24&&P.pos.z<-22;`,
   'death then retry restores the player': `P.hurt(9999,null); await wait(.2); const d=P.dead; await new Promise(r=>setTimeout(r,2400)); document.getElementById('ui').click(); await wait(.2); return d&&!P.dead&&P.hp>=60&&g.state==='play';`,
 };

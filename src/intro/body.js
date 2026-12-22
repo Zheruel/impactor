@@ -1,12 +1,12 @@
-// What you see of yourself: fossil arms, the plates that slam onto them, the horned helm, shield and gun. Lives in its own viewmodel scene (camera at the origin, looking -Z).
+// What you see of yourself: fossil arms, the plates that slam onto them, shield and gun. Lives in its own viewmodel scene (camera at the origin, looking -Z).
 import * as THREE from 'three';
-import { painted, glowMat } from '../render/materials.js';
+import { painted } from '../render/materials.js';
 import { createArm, HANDS } from '../weapons/arms.js';
 import { createShield } from '../weapons/shield.js';
 import { createJawbreaker } from '../weapons/guns.js';
 import { mats, paintGeo, mixHex } from '../weapons/mats.js';
 import { horn, merge } from '../sculpt/parts.js';
-import { fbm3, noise3, clamp, lerp, smoothstep, ease, TAU } from '../core/util.js';
+import { fbm3, noise3, clamp, lerp, smoothstep, ease } from '../core/util.js';
 
 const D = Math.PI / 180, V = (a) => new THREE.Vector3(...a), Q = (r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(r[0] * D, r[1] * D, r[2] * D, 'YXZ'));
 /** Splits a built arm into bare fossil flesh and loose armour pieces that can fly in and lock on. */
@@ -25,18 +25,6 @@ function strip(arm, M, bare, own) {
   const off = new THREE.MeshBasicMaterial({ visible: false }); own.push(off); mesh.geometry = flesh; mesh.material = mat.map((m) => { const s = slotOf(m); return s === 'skin' ? bare : s === 'scar' ? m : off; }); return pieces;
 }
 
-/** Inside of the helm: an ovoid shell around the eyes with one jagged slit, fangs below, horns outside. */
-function helmGeo() {
-  const nu = 96, rows = 9, A = 2.5; const e = (u) => (u - 0.5) * 2 * A; const jag = (a, s) => 0.05 * noise3(a * 5 + s, 3) + 0.025 * noise3(a * 17 + s, 7); const up = (a) => 0.33 - 0.07 * Math.exp(-((a / 0.16) ** 2)) + 0.03 * Math.cos(a * 2) + jag(a, 1) - 0.18 * smoothstep(0.7, 1.35, Math.abs(a)), lo = (a) => -0.36 + 0.03 * Math.exp(-((a / 0.2) ** 2)) + jag(a, 9) * 1.2 + 0.2 * smoothstep(0.7, 1.3, Math.abs(a));
-  const P = (a, el, r) => { const ce = Math.cos(el), R = r * (1 + 0.06 * noise3(a * 4, el * 5, r)); return [Math.sin(a) * ce * R, Math.sin(el) * R * 1.12, -Math.cos(a) * ce * R * 1.1]; }; const out = [], edge = [];
-  for (const top of [1, 0]) for (const lay of [0.15, 0.185]) { const pos = [], idx = []; for (let j = 0; j <= rows; j++) for (let i = 0; i <= nu; i++) { const a = e(i / nu), s = j / rows, e0 = top ? up(a) : lo(a), e1 = top ? 1.45 : -0.95 - 0.1 * Math.cos(a * 3); const el = lerp(e0, e1, s ** 1.4); const lip = lay + (j === 0 ? 0 : 0); pos.push(...P(a, el, lip * (1 + 0.12 * Math.exp(-s * 9) * (lay > 0.16 ? 1 : -0.2)))); } for (let j = 0; j < rows; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, c, b, b, c, d, a, b, c, b, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); f.setIndex([...Array(f.attributes.position.count).keys()]); out.push(f); }
-  for (const top of [1, 0]) { const pos = [], idx = []; for (let i = 0; i <= nu; i++) { const a = e(i / nu), el = top ? up(a) : lo(a); pos.push(...P(a, el, 0.15), ...P(a, el, 0.2)); } for (let i = 0; i < nu; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2, a, a + 2, a + 1, a + 1, a + 2, a + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); edge.push(g); }
-  const t = []; for (let i = 0; i < 17; i++) { const a = -1.5 + i * 0.1875; if (Math.abs(a) < 0.3) continue; const el = lo(a) - 0.02, l = (i % 2 ? 0.026 : 0.04) * (1 - 0.3 * Math.abs(a) / 1.5), b = P(a, el - 0.06, 0.19), m = P(a, el + 0.03, 0.2); t.push(horn([b, m, [m[0] * 0.98, m[1] + l * 0.6, m[2] * 0.98]], [0.009, 0.0075, 0.0006], { sides: 6, segs: 5 })); } for (let i = 0; i < 12; i++) { const a = -1.4 + i * 0.2545, el = up(a), l = i % 3 ? 0.012 : 0.024, b = P(a, el + 0.07, 0.19), m = P(a, el - 0.01, 0.2); t.push(horn([b, m, [m[0], m[1] - l, m[2]]], [0.008, 0.0065, 0.0006], { sides: 6, segs: 4 })); }
-  const h = []; for (const s of [1, -1]) h.push(horn([[s * 0.13, 0.1, -0.06], [s * 0.26, 0.15, -0.06], [s * 0.36, 0.28, -0.13], [s * 0.33, 0.43, -0.26]], [0.05, 0.043, 0.027, 0.001], { sides: 9, segs: 16, ridges: 0.14 }), horn([[s * 0.09, 0.15, -0.1], [s * 0.13, 0.24, -0.15], [s * 0.11, 0.33, -0.24]], [0.026, 0.02, 0.001], { sides: 7, segs: 8, ridges: 0.1 }));
-  const pf = (x, y, z, nx, ny, nz, c) => { const n = fbm3(x * 26, y * 26, z * 26, 3), s = noise3(y * 90 + n * 4, 1, 2) * 0.5 + 0.5; return mixHex(c, 0x1d1414, 0x7f6750, 0.25 + s * 0.4 + n * 0.8); };
-  return { shell: paintGeo(merge([...out, ...edge]), pf), teeth: paintGeo(merge([...t, ...h]), (x, y, z, nx, ny, nz, c) => mixHex(c, 0x4a2e1c, 0xe3d0a6, 0.6 + fbm3(x * 40, y * 40, z * 40, 2) * 0.9)) };
-}
-
 const HOLD = { L: { p: V([-0.27, -0.37, -0.98]), q: Q([10, -42, -26]) }, G: { p: V([0.3, -0.3, -0.76]), q: Q([3, 9, 5]), e: V([0.78, -0.56, -0.42]) } };
 const qRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), GRIP = V([0, -0.055, 0.012]), PALM = V([0, -0.046, -0.108]);
 export function createBody() {
@@ -44,7 +32,6 @@ export function createBody() {
   const bare = painted({ tex: 'stone', space: 'object', scale: 2.3, rough: 0.62, bump: 1.0, contrast: 0.7, rim: 0.7, glow: { color: 0xff6a14, amount: 0.16, pulse: 0.5 } }); own.push(bare);
   const armL = createArm('L'), armR = createArm('R'); rig.add(armL.root, armR.root); const PL = strip(armL, M, bare, own), PR = strip(armR, M, bare, own);
   const shield = createShield('vm'), mount = new THREE.Group(), hold = new THREE.Group(); mount.position.set(0, 0.135, -0.1); mount.rotation.x = -Math.PI / 2; hold.scale.setScalar(0.86); hold.rotation.z = 0.6; mount.add(hold); armL.bones.fore.add(mount); const gun = createJawbreaker('vm'), gunRoot = new THREE.Group(); rig.add(gunRoot);
-  const helm = new THREE.Group(), hg = helmGeo(), hm = painted({ tex: 'bone', space: 'object', scale: 3.2, rough: 0.7, bump: 1, rim: 0.12, color: 0x5a4a44, opts: { side: THREE.DoubleSide } }), ht = painted({ tex: 'bone', space: 'object', scale: 3, rough: 0.55, rim: 0.4, color: 0x8a7a6c }); own.push(hg.shell, hg.teeth, hm, ht); helm.add(new THREE.Mesh(hg.shell, hm), new THREE.Mesh(hg.teeth, ht)); helm.children.forEach((o) => (o.frustumCulled = false)); scene.add(helm);
   // lights: forge from low left, eclipse ahead, soft fill, moon from the pool
   const L = { hemi: new THREE.HemisphereLight(0x5a4448, 0x3a1408, 0.5), forge: new THREE.DirectionalLight(0xff6a28, 0), front: new THREE.DirectionalLight(0xff9a58, 0), fill: new THREE.DirectionalLight(0xffe2c8, 0), moon: new THREE.DirectionalLight(0x98a8ff, 0), slam: new THREE.PointLight(0xffa050, 0, 3, 1.6) }; L.forge.position.set(-1.2, 0.1, -0.2); L.front.position.set(0.15, 0.5, -1); L.fill.position.set(0.4, 1.2, 0.9); L.moon.position.set(0.8, -0.3, 0.4); scene.add(...Object.values(L));
   // armour schedule: [pieces, time offset (s), from direction in bone space]
@@ -52,7 +39,7 @@ export function createBody() {
   put(0.0, 0.42, [0.05, 0.9, 0.35], 1.4, pick(PL, 'fore', ['fossil'])); put(0.62, 0.36, [-0.05, 0.9, 0.35], -1.4, pick(PR, 'fore', ['fossil'])); for (const [A, s, t0] of [[PL, 1, 1.12], [PR, -1, 1.34]]) { put(t0, 0.26, [s * 0.7, 0.35, 0], s * 2.2, pick(A, 'fore', ['iron', 'leather'])); put(t0 + 0.42, 0.22, [s * 0.42, 0.16, -0.12], 0.8, pick(A, 'hand', ['fossil', 'iron'])); for (let i = 0; i < 5; i++) put(t0 + 0.78 + i * 0.075, 0.17, [0, 0.3, -0.12], 1.2, pick(A, i < 4 ? new RegExp(`^f${i}`) : /^t[abc]/, ['fossil', 'iron'])); }
   const SLAMS = [[0.42, 1], [0.98, 1], [1.38, 0.45], [1.6, 0.45], [1.78, 0.55], [2.0, 0.55], [2.44, 0.6]]; // [seconds, strength]
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), hq = new THREE.Quaternion(), fq = new THREE.Quaternion(), wrist = new THREE.Vector3(), ex = new THREE.Vector3(), ey = new THREE.Vector3(), ez = new THREE.Vector3(), m1 = new THREE.Matrix4(), shL = V([-0.62, -0.72, 0.05]), shR = V([0.66, -0.72, 0.1]), q1 = new THREE.Quaternion();
-  const B = { scene, camera, rig, L, helm, shield, gun, gunRoot, hold, armL, armR, bare, steps, SLAMS, HOLD, Q, V, HANDS,
+  const B = { scene, camera, rig, L, shield, gun, gunRoot, hold, armL, armR, bare, steps, SLAMS, HOLD, Q, V, HANDS,
     /** t: seconds since the armour sequence began (negative = bare, large = fully armoured). */
     armour(t) { for (const [A, t0] of [[PL, 1.12], [PR, 1.34]]) for (const q of A.bare) q.o.visible = t < t0 + 0.78 + (q.f === 't' ? 4 : +q.f[1]) * 0.075 + 0.15; for (const s of steps) { const k = clamp((t - s.at) / s.dur), on = t > s.at; const u = 1 - ease.inCubic(k), r = t > s.at + s.dur ? Math.exp(-(t - s.at - s.dur) * 22) * Math.sin((t - s.at - s.dur) * 70) * 0.012 : 0; for (const p of s.list) { p.o.visible = on; p.o.position.copy(s.from).multiplyScalar(u + r); p.o.rotation.set(s.spin * u, s.spin * 0.6 * u, s.spin * 0.4 * u); } } },
     /** Free hand pose: wrist position and orientations. */

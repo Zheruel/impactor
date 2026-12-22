@@ -4,13 +4,17 @@
 //   audio.music(track)      title | intro | level | boss | victory; null fades out. Files in public/audio/custom replace the built-in ones
 //   audio.intensity(0..3)   moves between sections of the track on bar lines
 //   audio.drop()            cut, one bar of silence, then the heaviest riff. Happens by itself when the boss changes phase
-//   audio.voice(id)         speaks t01 to t15, returns seconds; audio.stopVoice() cuts it
+//   audio.giant(on)         the giant's own riff. Happens by itself: on with the first behemothRoar of a fight, off with behemothDeath or intensity(0)
+//   audio.crowd(n, pos)     optional: number of small enemies alive and their centre; keeps a murmur of the swarm under the fight
+//   audio.voice(id)         speaks t01 to t16, returns seconds; audio.stopVoice() cuts it
 //   audio.slowmo(k)         k is the time scale: 1 normal, 0.2 deep slow motion
 //   audio.loop(name, on, { pos, vol, id })   pass id to run several copies (for example one per projectile)
 import { SFX } from './manifest.js';
 import { Library } from './library.js';
 import { Engine } from './engine.js';
 
+// Big moments steer the music: [seconds from the start of the sound to its blow, where the band comes back in]
+const HELL_LAND = 5.4, FALL_LAND = 3.1;
 let ctx = null, eng = null, lib = null, ready = null, timer = 0, roar = -9; const want = { track: null, level: 0, vol: {}, loops: new Map(), slow: 1 };
 const running = () => eng && ctx.state === 'running', secs = () => performance.now() / 1000;
 
@@ -33,11 +37,13 @@ export const audio = {
   },
   resume: safe(() => { build(); if (ctx && ctx.state !== 'running') return ctx.resume().catch(() => {}); }),
   suspend: safe(() => ctx?.suspend().catch(() => {})),
-  sfx: safe((name, o) => { if (name === 'rexRoar' && (o?.vol ?? 1) === 1) roar = secs(); if (running()) eng.sfx(name, o); }),
+  sfx: safe((name, o) => { if (name === 'rexRoar' && (o?.vol ?? 1) === 1) roar = secs(); if (!running()) return; const m = eng.music, t = ctx.currentTime; eng.sfx(name, o); if (name === 'hellTurn') { m.intensity(3); m.breakdown(t + HELL_LAND, t); } else if (name === 'behemothRoar') m.giant(true); else if (name === 'behemothDeath') { if (m.home) m.breakdown(t + FALL_LAND, t, 0.12); else eng.duck(0.85, 3); m.giant(false); } }),
   listener: safe((pos, forward) => { if (eng && pos) eng.listener(pos, forward); }),
   loop: safe((name, on, o = {}) => { if (!SFX[name]) return; const k = name + '|' + (o.id ?? ''); if (eng) eng.loop(name, on, o); else if (on) want.loops.set(k, { ...o, name }); else want.loops.delete(k); }),
-  music: safe((track) => { want.track = track || null; if (!eng) return; if (track) eng.music.play(track); else eng.music.stop(); }),
+  music: safe((track) => { const left = want.track === 'intro' && track !== 'intro'; want.track = track || null; if (!eng) return; if (left) eng.hush('intro'); if (track) eng.music.play(track); else eng.music.stop(); }),
   intensity: safe((n) => { want.level = n; if (!eng) return; const m = eng.music; if (m.name === 'boss' && n >= 3 && running() && secs() - roar < 0.06) { roar = -9; m.drop(); } else m.intensity(n); }), // the king roars and goes to 3 in the same moment: a new phase
+  giant: safe((on = true) => { if (running()) eng.music.giant(on); }),
+  crowd: safe((n, pos) => { if (running()) eng.crowd(n, pos); }),
   drop: safe(() => { if (running()) eng.music.drop(); }),
   voice: safe((id) => (running() ? eng.voice(id) : 0)),
   stopVoice: safe(() => eng?.stopVoice()),

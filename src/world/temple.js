@@ -1,11 +1,12 @@
 // Courtyard, pit, ascent and summit: all the stonework, idols, cages, gates and the ziggurat.
 import * as THREE from 'three';
 import { rng, TAU, clamp, smoothstep, fbm3, noise3, lerp } from '../core/util.js';
-import { L, GATES, COURT_PILLARS, COURT_WALLS, COURT_BRAZIERS, PIT_COVER, SUMMIT_PILLARS, polar, floorY } from './layout.js';
+import { L, GATES, PIT_COVER, SUMMIT_PILLARS, polar, floorY } from './layout.js';
 import { M4 } from './kit.js';
 import { merge, place, tint } from '../sculpt/parts.js';
 import { horn } from '../sculpt/parts.js';
 import * as F from './forms.js';
+import { slotMat } from './shaders.js';
 import { blockWall, panel, carvedBlock, flags, ringFlags, sheet, brazier, RELIEF, DARK, TONES, OBS } from './masonry.js';
 
 const D2R = Math.PI / 180;
@@ -14,48 +15,6 @@ function fangs(kit, chunk, a, b, y, step, h, inward, geo, color = 0x5a4a44, seed
 /** Flat carved disc, y up. */
 function disc(kit, chunk, mat, x, y, z, R, uv, color, rot = 0) { const S = kit.soup(mat, chunk); S.color(color); const n = 40, um = (uv[0] + uv[2]) / 2, vm = (uv[1] + uv[3]) / 2, ur = (uv[2] - uv[0]) / 2 * 0.985, vr = (uv[3] - uv[1]) / 2 * 0.985; for (let i = 0; i < n; i++) { const p = (a, k) => [[x + Math.sin(a) * R * k, y, z + Math.cos(a) * R * k], [um + Math.sin(a - rot) * ur * k, vm - Math.cos(a - rot) * vr * k]], u = (i / n) * TAU, v = ((i + 1) / n) * TAU, A = p(u, 1), B = p(v, 1); S.tri(A[0], B[0], [x, y, z], [A[1], B[1], [um, vm]]); S.quad([A[0][0], y - 0.12, A[0][2]], [B[0][0], y - 0.12, B[0][2]], B[0], A[0], [0.15, 0.02, 0.1501, 0.0201]); } }
 
-export function buildCourtyard(kit) {
-  const ch = 'court', C = L.court, r = rng(91), fang = F.clawTower(3, { sides: 6, w: 0.24, bend: 0.3 });
-  sheet(kit, ch, 'ground', -25, 25, C.z0, C.z1, 1.6, () => -0.1, (x, z, y, c) => c.set(0x2a2218), (x, z) => { const h = smoothstep(-126, -144, z) * clamp(0.3 + noise3(x * 0.11, 2, z * 0.11)); return h > 0.05 ? h : -0.85; });
-  const onTerrace = (x, z) => Math.abs(x) > C.terraceX - 0.4 && z < C.ramp0 + 0.4 && z > C.ramp1 - 0.4;
-  flags(kit, 'courtfloor', -24.9, 24.9, C.z0, C.z1, { seed: 8, size: 2.3, jit: 0.04, inside: (x, z) => !onTerrace(x, z) && Math.hypot(x, z - C.altarZ) > 8.6 && noise3(x * 0.42, 5, z * 0.42) > -0.72 });
-  ringFlags(kit, 'courtfloor', C.altarZ, 5.3, 8.6, { seed: 3, size: 1.6, tones: DARK, bright: 0.9 });
-  // Terraces with their ramps.
-  for (const sd of [-1, 1]) {
-    const x0 = sd > 0 ? C.terraceX : -C.x, x1 = sd > 0 ? C.x : -C.terraceX, y = (x, z) => floorY(sd * 20, z); flags(kit, 'courtfloor', x0, x1, C.ramp0, C.ramp1, { seed: 20 + sd, size: 1.9, y, jit: 0.03 }); sheet(kit, ch, 'ground', x0, x1, C.ramp0, C.ramp1, 2, (x, z) => y(x, z) - 0.12, (x, z, h, c) => c.set(0x2a2218), () => -0.8);
-    const X = sd * C.terraceX, A = sd > 0 ? [X, C.flat1] : [X, C.flat0], B = sd > 0 ? [X, C.flat0] : [X, C.flat1]; blockWall(kit, ch, A, B, 0, 0.5, { seed: 5, row: 0.5, out: 0.12, ao: 1 }); panel(kit, ch, A, B, 0.52, 1.9, RELIEF.saga, { rep: 3, out: 0.1, mat: 'reliefGlow' }); blockWall(kit, ch, A, B, 1.9, 2.42, { seed: 6, row: 0.52, out: 0.2, len: 1.7, ao: 0.1 });
-    const S = kit.soup('stone', ch); for (const [za, zb] of [[C.ramp0, C.flat0], [C.ramp1, C.flat1]]) { S.color(0x58493f); const n = 5; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n, z0 = lerp(za, zb, t0), z1 = lerp(za, zb, t1); S.block(0.7, Math.max(0.12, C.terraceY * t1 + 0.02), Math.abs(z1 - z0) - 0.04, 0.06, M4([X + sd * 0.33, 0, (z0 + z1) / 2])); } }
-    for (const z of [C.flat0 - 0.6, C.flat1 + 0.6]) { carvedBlock(kit, ch, X + sd * 0.62, 2.3, z, 1.15, 1.1, 1.15, { [sd > 0 ? 'W' : 'E']: RELIEF.eye }, { inset: 0.08 }); brazier(kit, ch, X + sd * 0.62, 3.35, z, 0.85, { r: 12 }); }
-  }
-  // Walls. South and north carry the gates; east and west carry carved bays.
-  const H = 8.2;
-  for (const sd of [-1, 1]) {
-    const a = [sd * 6.2, C.z0 + 0.0], b = [sd * 25, C.z0]; blockWall(kit, ch, sd > 0 ? b : a.map((v, i) => (i ? v : -6.2)), sd > 0 ? a : b, 0, H + 1.5, { seed: 40 + sd, row: 1.4 });
-    const nA = sd > 0 ? [6, C.z1] : [-25, C.z1], nB = sd > 0 ? [25, C.z1] : [-6, C.z1]; blockWall(kit, ch, nA, nB, 0, 2.2, { seed: 44 + sd, out: 0.22 }); panel(kit, ch, [nA[0] + (sd > 0 ? 3.4 : 0), C.z1], [nB[0] - (sd > 0 ? 0 : 3.4), C.z1], 2.2, 4.4, RELIEF.saga, { rep: 0.9, out: 0.14, mat: 'reliefGlow' }); blockWall(kit, ch, nA, nB, 4.4, H, { seed: 46 + sd, row: 1.25 }); fangs(kit, ch, nA, nB, H, 2.1, 2.5, 0, fang, 0x6a564c, 7 + sd);
-    const x = sd * C.x, wA = sd > 0 ? [x, C.z1] : [x, C.z0], wB = sd > 0 ? [x, C.z0] : [x, C.z1]; blockWall(kit, ch, wA, wB, 0, H + 0.8, { seed: 50 + sd }); fangs(kit, ch, wA, wB, H + 0.8, 2.3, 2.6, -sd * Math.PI / 2, fang, 0x5a4a44, 9 + sd);
-    const kinds = [RELIEF.jaws, RELIEF.ammonite, RELIEF.worship, RELIEF.meteor, RELIEF.claws]; for (let i = 0; i < 5; i++) { const z = C.z0 - 7 - i * 9; const p = (dz) => [x - sd * 0.02, z + dz]; panel(kit, ch, sd > 0 ? p(-2.3) : p(2.3), sd > 0 ? p(2.3) : p(-2.3), 3.2, 7.8, kinds[(i + (sd > 0 ? 2 : 0)) % 5], { out: 0.35, color: 0x7a675c }); }
-    for (let i = 0; i < 6; i++) { const z = C.z0 - 2.4 - i * 9.05; if (i === 5) continue; carvedBlock(kit, ch, x + sd * 0.3, 0, z, 1.7, H + 1.6, 1.9, { [sd > 0 ? 'W' : 'E']: RELIEF.ribs }, { bev: 0.18, inset: 0.2, color: 0x574740 }); }
-    // North gate pylons and the enthroned idols behind them.
-    carvedBlock(kit, ch, sd * 8.3, -0.4, C.z1 - 0.6, 4.2, 12.6, 3.4, { S: sd > 0 ? RELIEF.jaws : RELIEF.ammonite, [sd > 0 ? 'W' : 'E']: RELIEF.script }, { bev: 0.26, inset: 0.4, color: 0x6a5850 }); S2(kit, ch, sd * 8.3, 12.1, C.z1 - 0.6, 4.9, 0.7, 4.1); kit.add('bone', ch, F.clawTower(6 + sd, { w: 0.15 }), M4([sd * 8.6, 12.6, C.z1 - 0.6], [0, -sd * Math.PI / 2, 0], 7), 0xa98c68); brazier(kit, ch, sd * COURT_BRAZIERS[0][0], 0, COURT_BRAZIERS[0][1], 1.25, { r: 13, i: 1.2 });
-    // South gate jambs under the great skull (seen from the causeway).
-    carvedBlock(kit, 'southgate', sd * 8.2, L.canal.floor, C.z0 + 1.0, 4.4, 9.4, 2.6, { S: sd > 0 ? RELIEF.claws : RELIEF.meteor, [sd > 0 ? 'W' : 'E']: RELIEF.script }, { bev: 0.24, inset: 0.4, color: 0x64544c, rmat: 'reliefGlow' });
-    const sA = sd > 0 ? [10, L.canal.z1] : [-25, L.canal.z1], sB = sd > 0 ? [25, L.canal.z1] : [-10, L.canal.z1]; blockWall(kit, 'southgate', sA, sB, L.canal.floor, 9.7, { seed: 61 + sd, row: 1.5, len: 2.9, out: 0.24 }); panel(kit, 'southgate', sA, sB, 5.4, 7.6, RELIEF.teeth, { rep: 0.9, out: 0.3 }); fangs(kit, 'southgate', sA, sB, 9.7, 2.0, 2.6, 0, fang, 0x5a4a44, 4 + sd);
-    brazier(kit, 'southgate', sd * 6.9, 6.95, C.z0 + 2.3, 1.1, { r: 12, i: 1.2 });
-  }
-  // Lintel and the great skull over the entrance.
-  kit.soup('stone', 'southgate').color(0x4e403b).block(21, 1.8, 3.2, 0.25, M4([0, 7.0, C.z0 + 0.9])); panel(kit, 'southgate', [-10.4, C.z0 + 2.5], [10.4, C.z0 + 2.5], 7.2, 8.5, RELIEF.teeth, { rep: 1, out: 0.06 }); panel(kit, 'southgate', [10.4, C.z0 - 0.7], [-10.4, C.z0 - 0.7], 7.2, 8.5, RELIEF.saga, { rep: 1, out: 0.06 });
-  kit.add('bone', 'skull', F.greatSkull(), M4([0, 7.9, C.z0 + 2.0], [0.1, 0, 0], 1.02)); for (const sd of [-1, 1]) kit.fire(sd * 2.55, 11.9, C.z0 + 3.0, 1.3, { r: 7, i: 1.6, light: 0.6 });
-  const id = F.idol(); for (const [x, z, y, rot] of [[-18.4, C.z1 - 4.6, 3.0, 0.14], [18.4, C.z1 - 4.6, 3.0, -0.14], [-31.5, -119, 1.8, Math.PI / 2], [31.5, -119, 1.8, -Math.PI / 2]]) { const m = M4([x, y, z], [0, rot, 0], Math.abs(x) < 20 ? 1.22 : 1.05); kit.fire(...new THREE.Vector3(0, 7.6, 4.1).applyMatrix4(m).toArray(), 2.3, { r: 16, i: 2.1, light: 1.2 }); kit.add('carved', Math.abs(x) > 20 ? `idol${x > 0 ? 'E' : 'W'}` : 'idolN', id, m); kit.soup('stone', 'court').color(0x3a2e2c).block(11, y + 3, 11, 0.3, M4([x, -3, z], [0, rot, 0])); }
-  // Pillars: drums with a carved band, some snapped.
-  const S = kit.soup('stone', ch), R = kit.soup('relief', ch); COURT_PILLARS.forEach((p, i) => { S.color(0x54453f).block(2.5, 0.42, 2.5, 0.1, M4([p.x, 0, p.z])); const broken = p.h < 8, hs = [0.42]; while (hs[hs.length - 1] < p.h - 0.4) hs.push(Math.min(p.h, hs[hs.length - 1] + r.range(1.3, 1.9))); for (let k = 0; k < hs.length - 1; k++) { const last = k === hs.length - 2, b = 1.0 - k * 0.012, ox = r.range(-0.04, 0.04); if (k === 1) { R.color(0x76645a); R.drum(p.x + ox, p.z, hs[k], hs[k + 1], b + 0.05, b + 0.05, 16, { uv: RELIEF.saga, uvRep: 0.55, phase: i }); } else { S.color(r.pick(TONES), r.range(0.85, 1.1)); S.drum(p.x + ox, p.z, hs[k], hs[k + 1] - 0.05, b, b, 16, { wob: last && broken ? 0.9 : 0, seed: i + 2, ao: k ? 0.8 : 0.55, phase: i }); S.color(0x1a1213).drum(p.x, p.z, hs[k + 1] - 0.05, hs[k + 1], b - 0.08, b - 0.08, 12, { cap: false }); } }
-    if (!broken) { S.color(0x6a5850).block(2.9, 0.6, 2.9, 0.16, M4([p.x, p.h, p.z], [0, 0.1 * i, 0])); for (let k = 0; k < 4; k++) kit.add('bone', ch, fang, M4([p.x + Math.sin(k * TAU / 4 + 0.78) * 1.5, p.h + 0.4, p.z + Math.cos(k * TAU / 4 + 0.78) * 1.5], [0, k * TAU / 4 + 0.78, 0], 1.9), 0x9a8060); } });
-  for (const w of COURT_WALLS) { const n = 3; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n - 0.5; S.color(r.pick(TONES)); S.block(w.w / n - 0.05, w.h * r.range(0.86, 1.02), w.t, 0.09, M4([w.x + Math.cos(w.rot) * t * w.w, -0.02, w.z - Math.sin(w.rot) * t * w.w], [0, w.rot, 0])); } }
-  // Altar.
-  { const z = C.altarZ, ph = Math.PI / 8; for (let i = 0; i < 3; i++) { const R0 = 5.35 - i * 0.78, y = i * 0.35; kit.soup('stone', ch).color([0x4a3c38, 0x5a4a43, 0x6a5850][i]).drum(0, z, y, y + 0.35, R0, R0 - 0.07, 8, { phase: ph }); } disc(kit, ch, 'reliefGlow', 0, 1.075, z, 3.0, RELIEF.disc, 0x5a4a44); carvedBlock(kit, ch, 0, 1.05, z, 3.0, 1.25, 1.7, { S: RELIEF.saga.map((v, i) => (i === 2 ? 0.25 : v)), N: RELIEF.teeth.map((v, i) => (i === 2 ? 0.25 : v)), E: RELIEF.eye, W: RELIEF.eye }, { bev: 0.12, inset: 0.12, color: 0x3a2624, rmat: 'reliefGlow' });
-    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) kit.add('bone', ch, F.clawTower(a + b * 3, { w: 0.09, bend: 0.3, sides: 8 }), M4([a * 1.36, 1.9, z + b * 0.72], [0, Math.atan2(-a, -b * 0.6), 0], 4.2), 0xc0a27a); kit.fire(0, 2.25, z, 1.7, { r: 15, i: 0.85, light: 1.4 }); }
-  // Fallen drums and rubble tucked against the terraces.
-  for (let i = 0; i < 26; i++) { const sd = r.sign(), z = r.range(C.flat0, C.flat1), s = r.range(0.2, 0.55); kit.add('rock', ch, F.rock(i + 400, [s, s * 0.7, s], 0.3), M4([sd * (C.terraceX - r.range(0.2, 0.8)), 0.06, z], [0, r() * 6, 0]), 0x4a3c38); }
-}
 const S2 = (kit, ch, x, y, z, w, h, d) => kit.soup('stone', ch).color(0x78665c).block(w, h, d, 0.16, M4([x, y, z]));
 
 export function buildPit(kit) {
@@ -98,17 +57,17 @@ export function buildAscent(kit) {
   const fy = (z) => floorY(0, z);
   for (const sd of [-1, 1]) { const N = 9, z0 = T.foot + 1.5, z1 = T.top - 1.4; for (let i = 0; i < N; i++) { const za = lerp(z0, z1, i / N), zb = lerp(z0, z1, (i + 1) / N), yb = Math.max(fy(za), fy(zb)) + 1.15, zc = (za + zb) / 2, d = Math.abs(zb - za); carvedBlock(kit, ch, sd * (w + 1.15), -4, zc, 2.2, yb + 4, d, i % 2 ? {} : { [sd > 0 ? 'W' : 'E']: RELIEF.teeth.map((v, k) => (k === 2 ? 0.2 : k === 1 ? v : v)) }, { bev: 0.14, inset: 0.1, color: r.pick(TONES) }); if (i % 2 === 0) brazier(kit, ch, sd * (w + 1.15), yb, zc, 1.15, { r: 13, i: 1.15 }); else kit.add('bone', ch, F.clawTower(i * sd, { w: 0.14, sides: 7 }), M4([sd * (w + 1.5), yb - 0.1, zc], [0, -sd * Math.PI / 2, 0], 3.2), 0xa88c68); } }
   // Ziggurat body: five tiers each side with friezes, stepping back from the pit wall to the summit platform.
-  const tiers = [[-208.6, -3.6, 1.6, 58], [-215.5, 1.6, 5.2, 52], [-222.5, 5.2, 8.6, 47], [-229.5, 8.6, 11.2, 42.5], [-236.5, 11.2, 13.2, 38.5]];
-  tiers.forEach(([z, y0, y1, hw], i) => { const zn = i < 4 ? tiers[i + 1][0] : -250; for (const sd of [-1, 1]) { const xi = 13.4, a = sd > 0 ? [xi, z] : [-hw, z], b = sd > 0 ? [hw, z] : [-xi, z]; blockWall(kit, 'ziggurat', a, b, y0, y1 - 1.3, { seed: i * 7 + sd, row: 1.4, len: 3, out: 0.3, ao: 2 }); panel(kit, 'ziggurat', a, b, y1 - 1.3, y1, i % 2 ? RELIEF.teeth : RELIEF.saga, { rep: Math.round((hw - xi) / 11), out: 0.3 });
-      const Z = kit.soup('stone', 'ziggurat').color(0x3e322f), x0 = sd > 0 ? xi : -hw, x1 = sd > 0 ? hw : -xi; Z.quad([x0, y1, z + 0.3], [x1, y1, z + 0.3], [x1, y1, zn], [x0, y1, zn]); const sx = sd * hw, end = i === 4 ? -310 : -318 - (4 - i) * 6; blockWall(kit, 'ziggurat', sd > 0 ? [sx, end] : [sx, z], sd > 0 ? [sx, z] : [sx, end], y0, y1, { seed: i + 77, row: 1.8, len: 6 }); const hw1 = i < 4 ? tiers[i + 1][3] : hw - 5; Z.color(0x3a2e2c); if (sd > 0) Z.quad([hw1, y1, zn], [hw + 0.2, y1, zn], [hw + 0.2, y1, end], [hw1, y1, end]); else Z.quad([-hw - 0.2, y1, zn], [-hw1, y1, zn], [-hw1, y1, end], [-hw - 0.2, y1, end]);
+  const tiers = [[-246.6, -3.6, 1.6, 58], [-253.5, 1.6, 5.2, 52], [-260.5, 5.2, 8.6, 47], [-267.5, 8.6, 11.2, 42.5], [-274.5, 11.2, 13.2, 38.5]];
+  tiers.forEach(([z, y0, y1, hw], i) => { const zn = i < 4 ? tiers[i + 1][0] : -288; for (const sd of [-1, 1]) { const xi = 13.4, a = sd > 0 ? [xi, z] : [-hw, z], b = sd > 0 ? [hw, z] : [-xi, z]; blockWall(kit, 'ziggurat', a, b, y0, y1 - 1.3, { seed: i * 7 + sd, row: 1.4, len: 3, out: 0.3, ao: 2 }); panel(kit, 'ziggurat', a, b, y1 - 1.3, y1, i % 2 ? RELIEF.teeth : RELIEF.saga, { rep: Math.round((hw - xi) / 11), out: 0.3 });
+      const Z = kit.soup('stone', 'ziggurat').color(0x3e322f), x0 = sd > 0 ? xi : -hw, x1 = sd > 0 ? hw : -xi; Z.quad([x0, y1, z + 0.3], [x1, y1, z + 0.3], [x1, y1, zn], [x0, y1, zn]); const sx = sd * hw, end = i === 4 ? -348 : -356 - (4 - i) * 6; blockWall(kit, 'ziggurat', sd > 0 ? [sx, end] : [sx, z], sd > 0 ? [sx, z] : [sx, end], y0, y1, { seed: i + 77, row: 1.8, len: 6 }); const hw1 = i < 4 ? tiers[i + 1][3] : hw - 5; Z.color(0x3a2e2c); if (sd > 0) Z.quad([hw1, y1, zn], [hw + 0.2, y1, zn], [hw + 0.2, y1, end], [hw1, y1, end]); else Z.quad([-hw - 0.2, y1, zn], [-hw1, y1, zn], [-hw1, y1, end], [-hw - 0.2, y1, end]);
       if (i < 4) for (const k of [0.25, 0.75]) { const x = sd * lerp(xi, hw, k); brazier(kit, 'ziggurat', x, y1, (z + zn) / 2 + 1.5, 1.5, { r: 10, i: 1 }); } } });
-  for (const sd of [-1, 1]) for (let i = 0; i < 12; i++) { const z0 = lerp(-207.5, -241, i / 12), z1 = lerp(-207.5, -241, (i + 1) / 12); kit.soup('stone', 'ziggurat').color(0x2c2120).block(0.9, floorYs(z1) + 5.4, Math.abs(z1 - z0), 0.08, M4([sd * 13.2, -4, (z0 + z1) / 2])); }
+  for (const sd of [-1, 1]) for (let i = 0; i < 12; i++) { const z0 = lerp(-245.5, -279, i / 12), z1 = lerp(-245.5, -279, (i + 1) / 12); kit.soup('stone', 'ziggurat').color(0x2c2120).block(0.9, floorYs(z1) + 5.4, Math.abs(z1 - z0), 0.08, M4([sd * 13.2, -4, (z0 + z1) / 2])); }
   // Colossal horn pylons at the top: an open crown around the eclipse.
   const big = F.colored(horn([[0, -2, 0], [2.6, 7, -0.4], [3.0, 16, -0.6], [-0.6, 24, 0], [-5.4, 28.4, 0.6]], [2.3, 2.1, 1.6, 0.9, 0.05], { sides: 12, segs: 34, ridges: 0.045 }), (x, y, z, c) => c.set(0x9c8060).multiplyScalar(0.45 + 0.55 * smoothstep(-2, 14, y) + 0.25 * noise3(x, y * 0.6, z)));
-  for (const sd of [-1, 1]) { kit.add('bone', 'crown', big, new THREE.Matrix4().multiplyMatrices(M4([sd * 12.6, 13, -241.5]), new THREE.Matrix4().makeScale(sd, 1, 1))); carvedBlock(kit, 'crown', sd * 12.6, 10, -241.6, 6, 6.4, 5.4, { S: sd > 0 ? RELIEF.jaws : RELIEF.ammonite, [sd > 0 ? 'W' : 'E']: RELIEF.eye, N: RELIEF.worship }, { bev: 0.3, inset: 0.5, color: 0x5c4b44, rmat: 'reliefGlow' }); }
-  for (const sd of [-1, 1]) kit.lava.push({ x0: sd > 0 ? 10.6 : -12.6, x1: sd > 0 ? 12.6 : -10.6, z0: -241, z1: -208, y: 4, i: 0.16 });
+  for (const sd of [-1, 1]) { kit.add('bone', 'crown', big, new THREE.Matrix4().multiplyMatrices(M4([sd * 12.6, 13, -279.5]), new THREE.Matrix4().makeScale(sd, 1, 1))); carvedBlock(kit, 'crown', sd * 12.6, 10, -279.6, 6, 6.4, 5.4, { S: sd > 0 ? RELIEF.jaws : RELIEF.ammonite, [sd > 0 ? 'W' : 'E']: RELIEF.eye, N: RELIEF.worship }, { bev: 0.3, inset: 0.5, color: 0x5c4b44, rmat: 'reliefGlow' }); }
+  for (const sd of [-1, 1]) kit.lava.push({ x0: sd > 0 ? 10.6 : -12.6, x1: sd > 0 ? 12.6 : -10.6, z0: -279, z1: -246, y: 4, i: 0.16 });
 }
-const floorYs = (z) => floorY(0, clamp(z, -242, -206));
+const floorYs = (z) => floorY(0, clamp(z, -280, -244));
 
 export function buildSummit(kit) {
   const ch = 'summit', M = L.summit, z = M.z, r = rng(55);
@@ -129,23 +88,24 @@ function carvedBand(kit, ch, p, y) { kit.soup('reliefGlow', ch).color(0x3a2c2c).
 
 /** Blood banners, all in one mesh. items: [x, top y, z, width, height, facing angle, relief cell name]. */
 export function buildBanners(root, mat) {
-  const C = L.court, P = L.pit, list = [], cells = ['jaws', 'claws', 'eye', 'ammonite', 'meteor'];
+  const C = L.court, P = L.pit, list = [], Q = Math.PI / 2;
+  // The arena's banners stay furled until the front has passed (8th value).
+  for (const [x, z, y, w, h, a, k] of [[-40.4, 16.4, 9.6, 3.2, 6.6, Q, 'eye'], [-40.4, 1.2, 10.4, 3.6, 7.4, Q, 'jaws'], [-40.4, -13.2, 10.2, 3.2, 7, Q, 'claws'], [40.4, 14.4, 9.8, 3.4, 6.8, -Q, 'jaws'], [-27, -40.4, 10.6, 3, 6, 0, 'claws'], [27.2, -40.4, 8.6, 2.6, 5, 0, 'eye'], [-9.4, 40.4, 9.6, 3, 7.6, Math.PI, 'meteor'], [14.6, 40.4, 9.4, 3, 7.2, Math.PI, 'eye']]) list.push([x, y, C.c + z, w, h, a, k, 1]);
   for (const s of [-1, 1]) {
-    list.push([s * 8.3, 11.4, C.z1 + 1.12, 2.9, 8.6, 0, 'jaws'], [s * 15.6, 9.2, L.canal.z1 + 0.3, 4.2, 9.4, 0, s > 0 ? 'claws' : 'eye'], [s * 21.6, 8.6, L.canal.z1 + 0.3, 2.6, 7, 0, 'ammonite'], [s * 14.6, 7.6, C.z1 + 0.25, 2.4, 6, 0, 'claws'], [s * 20.8, 7.6, C.z1 + 0.25, 2.4, 6, 0, 'eye']);
-    for (let i = 0; i < 5; i++) list.push([s * 24.0, 9.4, C.z0 - 2.4 - i * 9.05, 1.75, 6.2, -s * Math.PI / 2, cells[(i + (s > 0 ? 2 : 0)) % 5]]);
-    list.push([s * 9.6, P.y + 11, L.stair.z0 + 1.6, 2.5, 8, 0, 'eye'], [s * 12.6, 15.8, -238.75, 3.6, 9, 0, 'jaws'], [s * 15.4, 9.5, C.z0 - 0.3, 2.4, 6.4, Math.PI, 'meteor']);
+    list.push([s * 15.6, 9.2, L.canal.z1 + 0.3, 4.2, 9.4, 0, s > 0 ? 'claws' : 'eye'], [s * 21.6, 8.6, L.canal.z1 + 0.3, 2.6, 7, 0, 'ammonite']);
+    list.push([s * 9.6, P.y + 11, L.stair.z0 + 1.6, 2.5, 8, 0, 'eye'], [s * 12.6, 15.8, -276.75, 3.6, 9, 0, 'jaws']);
     for (const d of [54, 90, 126]) { const [x, z] = polar(P.z, 26.6, s * d); list.push([x, P.y + 9.8, z, 1.9, 6.4, Math.PI + s * d * D2R, d === 90 ? 'jaws' : 'claws']); }
   }
-  const p = [], b = [], n = [], c = [], idx = [], nx = 6, ny = 10; list.forEach(([x, y, z, w, h, a, k], q) => { const o = p.length / 3, ux = Math.cos(a), uz = -Math.sin(a), nxx = Math.sin(a), nz = Math.cos(a), cell = RELIEF[k]; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5; p.push(x + ux * u * w, y - (j / ny) * h, z + uz * u * w); b.push(i / nx, j / ny, (q * 0.37) % 1); n.push(nxx, 0, nz); c.push(cell[0], cell[1], (w * 0.95) / h, 0); if (i < nx && j < ny) { const e = o + j * (nx + 1) + i; idx.push(e, e + nx + 1, e + 1, e + 1, e + nx + 1, e + nx + 2); } } });
+  const p = [], b = [], n = [], c = [], idx = [], nx = 6, ny = 10; list.forEach(([x, y, z, w, h, a, k, late], q) => { const o = p.length / 3, ux = Math.cos(a), uz = -Math.sin(a), nxx = Math.sin(a), nz = Math.cos(a), cell = RELIEF[k]; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx - 0.5; p.push(x + ux * u * w, y - (j / ny) * h, z + uz * u * w); b.push(i / nx, j / ny, (q * 0.37) % 1); n.push(nxx, 0, nz); c.push(cell[0], cell[1], (w * 0.95) / h, late ? h : 0); if (i < nx && j < ny) { const e = o + j * (nx + 1) + i; idx.push(e, e + nx + 1, e + 1, e + 1, e + nx + 1, e + nx + 2); } } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(c, 4)); g.setIndex(idx); const m = new THREE.Mesh(g, mat); m.name = 'banners'; m.frustumCulled = false; root.add(m); return m;
 }
 /** Jaw gates: a row of tusks that rises out of the threshold, in front of a slot of molten light. */
 export function buildGates(kit, root, mats) {
-  const gates = {}, slot = mats.slot;
+  const gates = {};
   for (const k in GATES) { const [z, y, hw] = GATES[k], H = 5.6, list = [], n = Math.round(hw * 1.15); for (let i = 0; i < n; i++) { const x = lerp(-hw + 0.75, hw - 0.75, i / (n - 1)), edge = Math.abs(i - (n - 1) / 2) / ((n - 1) / 2), h = H * (0.72 + 0.28 * edge) * (i % 2 ? 0.86 : 1); list.push(F.colored(horn([[x, -0.6, 0], [x * 0.99, h * 0.45, 0.32], [x * 0.95, h, -0.42]], [0.82, 0.62, 0.02], { sides: 9, segs: 12, ridges: 0.05 }), (a, b, c, col) => col.set(0xcfb48a).lerp(new THREE.Color(0x2a1512), clamp(0.75 - b / 3)))); }
     list.push(tint(place(new THREE.BoxGeometry(hw * 2, 0.9, 1.1).deleteAttribute('uv'), [0, 0.1, 0]), 0x241a1a)); const mesh = new THREE.Mesh(merge(list), mats.gate); mesh.castShadow = mesh.receiveShadow = true; mesh.name = `gate-${k}`; const base = y, down = -H - 0.9; mesh.position.set(0, base + down, z); root.add(mesh);
-    const glow = new THREE.Mesh(new THREE.BoxGeometry(hw * 2, 0.1, 1.35), slot.clone()); glow.position.set(0, y - 0.035, z); root.add(glow);
-    const g = { mesh, isOpen: true, k: 0, target: 0, shake: 0, box: new THREE.Box3(new THREE.Vector3(-hw, y - 1, z - 0.6), new THREE.Vector3(hw, y + 7, z + 0.6)), pos: new THREE.Vector3(0, y, z), set(open, instant) { g.isOpen = !!open; g.target = open ? 0 : 1; if (instant) { g.k = g.target; g.apply(0); } }, apply(t) { const e = g.k * g.k * (3 - 2 * g.k), mv = Math.abs(g.target - g.k) > 0.002 ? 1 : 0; mesh.position.y = base + down * (1 - e) + mv * Math.sin(t * 71) * 0.03; mesh.position.x = mv * Math.sin(t * 53) * 0.03; mesh.visible = g.k > 0.01; glow.visible = g.k > 0.01 || mv > 0; glow.material.color.setRGB(2.6, 0.5, 0.06).multiplyScalar(0.25 + 1.2 * mv + 0.3 * g.k); }, update(dt, t) { if (g.k === g.target) return; const s = g.target > g.k ? 2.6 : 0.9; g.k = g.target > g.k ? Math.min(1, g.k + dt * s) : Math.max(0, g.k - dt * s); g.apply(t); if (g.k === g.target) g.apply(t); } };
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(hw * 2, 1.5).rotateX(-Math.PI / 2), slotMat()); glow.position.set(0, y + 0.035, z); glow.name = `slot-${k}`; root.add(glow);
+    const g = { mesh, isOpen: true, k: 0, target: 0, shake: 0, box: new THREE.Box3(new THREE.Vector3(-hw, y - 1, z - 0.6), new THREE.Vector3(hw, y + 7, z + 0.6)), pos: new THREE.Vector3(0, y, z), set(open, instant) { g.isOpen = !!open; g.target = open ? 0 : 1; if (instant) { g.k = g.target; g.apply(0); } }, apply(t) { const e = g.k * g.k * (3 - 2 * g.k), mv = Math.abs(g.target - g.k) > 0.002 ? 1 : 0; mesh.position.y = base + down * (1 - e) + mv * Math.sin(t * 71) * 0.03; mesh.position.x = mv * Math.sin(t * 53) * 0.03; mesh.visible = g.k > 0.01; glow.visible = g.k > 0.01 || mv > 0; glow.material.uniforms.uHot.value = 0.35 + 1.1 * mv + 0.35 * g.k; }, update(dt, t) { if (g.k === g.target) return; const s = g.target > g.k ? 2.6 : 0.9; g.k = g.target > g.k ? Math.min(1, g.k + dt * s) : Math.max(0, g.k - dt * s); g.apply(t); if (g.k === g.target) g.apply(t); } };
     g.apply(0); gates[k] = g; }
   return gates;
 }

@@ -8,6 +8,7 @@ import { createJawbreaker, createRibcage, createExtinction } from './guns.js';
 import { createFlash, createSparks, createSmoke, createShells } from './vmfx.js';
 import { PoseSpring, Kick, Spring1 } from './springs.js';
 import { mats, group } from './mats.js';
+import { VM } from './relic.js';
 
 /** Seconds from the call to the moment that matters. Gameplay should land its effects on these. */
 export const TIMING = {
@@ -20,19 +21,19 @@ const pose = (p, r, { e = null, h = null } = {}) => ({ p: V(p), q: new THREE.Qua
 
 // Right: gun transform. Gun forward is -Z.
 export const RP = {
-  jawbreaker: pose([0.3, -0.3, -0.76], [3, 9, 5], { e: [0.78, -0.56, -0.42] }), ribcage: pose([0.34, -0.36, -0.76], [2, 13, 8], { e: [0.82, -0.58, -0.42] }), extinction: pose([0.36, -0.36, -0.78], [-24, 14, -10], { e: [0.6, -0.68, -0.22] }),
-  tuck: pose([0.42, -0.42, -0.62], [-10, 26, -14], { e: [0.7, -0.62, -0.05] }), sprint: pose([0.32, -0.4, -0.66], [-24, 32, 14], { e: [0.62, -0.7, -0.1] }), charge: pose([0.47, -0.46, -0.56], [28, 34, -24], { e: [0.75, -0.62, 0] }), down: pose([0.4, -0.95, -0.5], [-55, 20, -30], { e: [0.6, -1.0, -0.05] }),
-  rack: pose([0.27, -0.27, -0.72], [15, 11, 24]), rackShut: pose([0.3, -0.27, -0.75], [-8, 3, -4]), brace: pose([0.37, -0.4, -0.62], [8, 12, 8]),
+  jawbreaker: pose([0.92, -0.56, -0.95], [8, 18, 4], { e: [1.24, -0.8, -0.5] }), ribcage: pose([0.84, -0.6, -1.06], [8, 16, 8], { e: [1.22, -0.84, -0.6] }), extinction: pose([0.74, -0.71, -1.08], [-20, 14, -10], { e: [1.0, -1.0, -0.5] }),
+  tuck: pose([0.42, -0.42, -0.62], [-10, 26, -14], { e: [0.7, -0.62, -0.05] }), sprint: pose([0.74, -0.62, -0.96], [-20, 30, 14], { e: [1.1, -0.95, -0.45] }), charge: pose([0.47, -0.46, -0.56], [28, 34, -24], { e: [0.75, -0.62, 0] }), down: pose([0.4, -0.95, -0.5], [-55, 20, -30], { e: [0.6, -1.0, -0.05] }),
+  rack: pose([0.42, -0.31, -0.84], [15, 11, 24], { e: [0.8, -0.66, -0.3] }), rackShut: pose([0.6, -0.4, -0.88], [-6, 9, -2], { e: [0.95, -0.7, -0.35] }), brace: pose([0.82, -0.6, -0.8], [12, 16, 9], { e: [1.2, -0.85, -0.4] }),
   meleeWind: pose([0.62, -0.18, -0.5], [20, -32, -58], { e: [0.95, -0.5, -0.1] }), meleeHit: pose([0.0, -0.12, -0.98], [8, 62, -84], { e: [0.42, -0.42, -0.42] }), meleeOut: pose([-0.2, -0.3, -0.86], [-14, 82, -70], { e: [0.35, -0.55, -0.4] }),
   raise: pose([0.3, -0.06, -0.8], [14, 6, 10], { e: [0.66, -0.36, -0.42] }), slam: pose([0.16, -0.4, -0.86], [-82, 6, 0], { e: [0.5, -0.5, -0.35] }), slamOut: pose([0.2, -0.36, -0.82], [-60, 8, -4], { e: [0.52, -0.55, -0.3] }),
 };
 // Left: wrist position and forearm orientation. Shield sits on the back of the forearm (+Y).
 export const LP = {
-  idle: pose([-0.27, -0.37, -0.98], [10, -42, -26]), block: pose([-0.02, -0.17, -0.9], [36, -48, 66]), sprint: pose([-0.24, -0.4, -0.78], [10, -52, -10]), charge: pose([0.02, -0.2, -0.78], [22, -62, 78]), out: pose([-0.25, -0.24, -0.8], [40, -14, 34], { h: [22, 0, 0] }),
+  idle: pose([-0.67, -0.53, -1.07], [14, -43, -32]), block: pose([-0.02, -0.17, -0.9], [36, -48, 66]), sprint: pose([-0.6, -0.57, -1.0], [10, -50, -18]), charge: pose([0.02, -0.2, -0.78], [22, -62, 78]), out: pose([-0.6, -0.5, -1.0], [26, -20, 24], { h: [22, 0, 0] }),
   parryWind: pose([-0.3, -0.38, -0.7], [8, -36, 0]), parry: pose([-0.01, -0.08, -1.02], [34, -52, 76]), parryBig: pose([0.05, -0.03, -1.12], [38, -58, 82]), parryOut: pose([-0.12, -0.2, -0.86], [30, -46, 58]),
   throwWind: pose([-0.62, -0.12, -0.5], [22, 14, -20]), throwHit: pose([-0.02, -0.06, -1.06], [14, -8, 8], { h: [24, 0, 0] }), throwOut: pose([0.16, -0.26, -0.9], [2, -42, 38], { h: [-14, 0, 0] }), catchReach: pose([-0.24, -0.14, -0.98], [34, -10, 20], { h: [22, 0, 0] }), catchHit: pose([-0.33, -0.34, -0.72], [16, -30, 6]),
   hookWind: pose([-0.52, -0.22, -0.52], [6, -4, 36]), hookHit: pose([0.03, -0.1, -1.0], [12, -26, 66]), hookOut: pose([0.12, -0.18, -0.92], [8, -50, 74]),
-  hamWind: pose([-0.24, 0.2, -0.66], [62, -14, 40]), hamHit: pose([0.0, -0.24, -0.98], [-22, -20, 30]), hamOut: pose([0.02, -0.34, -0.9], [-30, -24, 28]), shove: pose([0.03, -0.1, -1.12], [24, -60, 82]), guard: pose([-0.32, -0.44, -0.74], [4, -46, -14]), slamDown: pose([-0.1, -0.44, -0.82], [-24, -44, 0]),
+  hamWind: pose([-0.24, 0.2, -0.66], [62, -14, 40]), hamHit: pose([0.0, -0.24, -0.98], [-22, -20, 30]), hamOut: pose([0.02, -0.34, -0.9], [-30, -24, 28]), shove: pose([0.03, -0.1, -1.12], [24, -60, 82]), guard: pose([-0.56, -0.54, -0.95], [4, -46, -14]), slamDown: pose([-0.1, -0.44, -0.82], [-24, -44, 0]),
 };
 // Actions: [time, pose | null (= base pose), stiffness, damping]. Low damping overshoots.
 const K = (...k) => k;
@@ -47,18 +48,18 @@ const RT = {
   rack: K([0, null, 20, 0.5], [0.12, RP.rack, 30, 0.62], [0.44, RP.rackShut, 44, 0.45], [0.55, null, 17, 0.55]), brace: K([0, RP.brace, 30, 0.55], [0.18, null, 15, 0.7]), throwSwing: K([0, RP.brace, 22, 0.7], [0.3, null, 13, 0.75]),
   melee: K([0, RP.meleeWind, 48, 0.9], [0.06, RP.meleeHit, 60, 0.55], [0.16, RP.meleeOut, 26, 0.7], [0.28, null, 13, 0.72]), slam: K([0, RP.raise, 17, 0.62], [0.33, RP.slam, 54, 0.5], [0.52, RP.slamOut, 16, 0.6], [0.72, null, 11, 0.75]), tuck: K([0, RP.charge, 30, 0.6], [0.3, null, 18, 0.8]),
 };
-const SHIELD_SCALE = 0.86, qRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), GRIP = { gun: V([0, -0.055, 0.012]), staff: V([0, -0.005, 0.002]) }, PALM = V([0, -0.046, -0.108]);
+const SHIELD_SCALE = 0.8, qRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), GRIP = { gun: V([0, -0.055, 0.012]), staff: V([0, -0.005, 0.002]) }, PALM = V([0, -0.046, -0.108]);
 
 export function createViewmodel(E) {
   const scene = E.vm.scene, rig = group(scene), M = mats('vm');
   // ---- lights: burning eclipse ahead, soft warm fill over the left shoulder, a little cold bounce on the right
-  const hemi = new THREE.HemisphereLight(0x54404a, 0x4a1c10, 0.75), key = new THREE.DirectionalLight(0xff6630, 3.0), fill = new THREE.DirectionalLight(0xffeadc, 1.2), cool = new THREE.DirectionalLight(0x7a74d8, 0.28); key.position.copy(SUN_DIR).setY(0.3).setX(0.3); fill.position.set(-1.1, 1.3, 0.35); cool.position.set(1, 0.1, 0.35);
+  const hemi = new THREE.HemisphereLight(0x59626e, 0x1c1816, 0.75), key = new THREE.DirectionalLight(0xfff0dc, 2.6), fill = new THREE.DirectionalLight(0xe6e8ee, 1.25), cool = new THREE.DirectionalLight(0x86a0d8, 0.8); key.position.copy(SUN_DIR).setY(0.55).setX(0.35); fill.position.set(-1.0, 1.5, 0.55); cool.position.set(1, 0.3, -0.1);
   const coreL = new THREE.PointLight(0xff6a1c, 0, 1.6, 1.6), flashL = new THREE.PointLight(0xffa050, 0, 5, 1.4), extL = new THREE.PointLight(0xff7a28, 0, 5, 1.4), shardL = new THREE.PointLight(0xff6a20, 0, 1.6, 1.6); extL.position.set(0, 0.25, -0.45); scene.add(hemi, key, fill, cool, coreL, flashL, extL, shardL);
   scene.environment = makeEnv(E.renderer); scene.environmentIntensity = 0.55;
   // ---- parts
   const armL = createArm('L'), armR = createArm('R'), shield = createShield('vm'); rig.add(armL.root, armR.root);
   const mount = group(armL.bones.fore, [0, 0.135, -0.1]); mount.rotation.x = -Math.PI / 2; const shHold = group(mount); shHold.scale.setScalar(SHIELD_SCALE); shHold.rotation.z = 0.6; shHold.add(shield.root);
-  const guns = { jawbreaker: createJawbreaker('vm'), ribcage: createRibcage('vm'), extinction: createExtinction('vm') }, gunRoot = group(rig); for (const k in guns) { gunRoot.add(guns[k].root); }
+  const guns = { jawbreaker: createJawbreaker('vm'), ribcage: createRibcage('vm'), extinction: createExtinction('vm') }, gunRoot = group(rig); gunRoot.name = 'gun'; for (const k in guns) { gunRoot.add(guns[k].root); }
   const flash = createFlash(), sparks = createSparks(), smoke = createSmoke(), shells = createShells(rig); rig.add(flash.root, sparks.root, smoke.root);
   // ---- state
   let cur = 'jawbreaker', next = null, swT = 9, time = 0, stepPh = 0, lastLand = 0, landSum = 0, breath = 0, smokeT = 9, thrown = false, thT = 9, caT = 9, slT = 9, slamHitDone = true, rackT = 9, ejected = true, shut = true, walkW = 0, flashI = 0, extI = 0, fired = 0;
@@ -81,12 +82,12 @@ export function createViewmodel(E) {
       if (id === 'ribcage') { const g = guns.ribcage.st; g.shake = 1; g.feed += 1; g.heat = Math.min(1.3, g.heat + 0.07); g.spin = Math.max(g.spin, 0.8); kPR.kick(rand(-0.12, 0.12), rand(0.2, 0.5), 2.1); kRR.kick(rand(1.6, 2.8), rand(-1.3, 1.3), rand(-2.4, 2.4)); bodyR.kick(0.05, rand(-0.06, 0.06), 0); kPL.kick(0, 0.03, 0.14); flash.fire(rand(0.55, 0.85), 0.055, 0.8); flashI = 4.5; flashL.color.set(0xffa050); if (Math.random() < 0.3) smoke.puff(flash.root.position, rand(-0.1, 0.1), 0.15, 0.1, 0.12, 0.5, 0.6, 0.14); smokeT = 0; }
       else if (id === 'extinction') vm.slam();
       else { // jawbreaker
-        guns.jawbreaker.st.heat = Math.min(1.5, guns.jawbreaker.st.heat + 1); guns.jawbreaker.st.eye = 4; kPR.kick(-0.35, 1.5, 6.4); kRR.kick(13.5, rand(-1.5, 0.6), rand(1.5, 3.5)); body.kick(0, 0.12, 0.75); bodyR.kick(0.8, rand(-0.2, 0.2), 0.3); kPL.kick(-0.25, -0.35, 1.0); kRL.kick(-1.2, 0.6, 1.4);
+        guns.jawbreaker.st.heat = Math.min(1.5, guns.jawbreaker.st.heat + 1); guns.jawbreaker.st.eye = 4; guns.jawbreaker.st.cock = 0; kPR.kick(0.25, 0.9, 5.6); kRR.kick(10.5, rand(-1.5, 0.6), rand(2, 4)); body.kick(0.1, 0.1, 1.35); bodyR.kick(1.3, rand(-0.25, 0.25), -0.7); kPL.kick(-0.5, -0.7, 1.9); kRL.kick(-2.4, 1.2, 2.6); buckle.v += 2.5; shield.st.spin += 5;
         flash.fire(1.25, 0.09); flashI = 7; flashL.color.set(0xff9a48); for (let i = 0; i < 5; i++) smoke.puff(v1.copy(flash.root.position).add(v2.set(rand(-0.05, 0.05), rand(-0.05, 0.05), rand(-0.1, 0.1))), rand(-0.35, 0.35), rand(0.05, 0.4), rand(-0.6, -0.1), rand(0.2, 0.34), rand(0.45, 0.95), 1, 0.24); sparks.burst(flash.root.position, v2.set(0, 0.15, -0.8), 12, 2.6, 0.5); play(R, RT.rack); rackT = 0; ejected = shut = false; smokeT = 0;
       }
     },
     /** Shield punches forward and across. perfect = longer reach, core flare, sparks. */
-    parry(perfect = false) { play(L, perfect ? LT.parryBig : LT.parry); L.s.v.add(v1.set(1.6, 2.2, -3.2)); if (!R.track || rackT > 0.5) play(R, RT.brace); body.kick(0.12, 0.05, perfect ? -0.9 : -0.45); bodyR.kick(perfect ? -0.6 : -0.3, -0.5, perfect ? -0.9 : -0.4); shield.st.spin = perfect ? 60 : 34; if (perfect) { shield.st.flare = 2; extL.color.set(0xffb060); extI = 2.4; pending(0.055, 26, 3.4); } else { shield.st.flare = 0.7; pending(0.055, 10, 2.2); } },
+    parry(perfect = false) { play(L, perfect ? LT.parryBig : LT.parry); L.s.v.add(v1.set(1.6, 2.2, -3.2)); if (!R.track || rackT > 0.5) play(R, RT.brace); body.kick(0.12, 0.05, perfect ? -0.9 : -0.45); bodyR.kick(perfect ? -0.6 : -0.3, -0.5, perfect ? -0.9 : -0.4); shield.st.spin = perfect ? 60 : 34; if (perfect) { shield.st.flare = 2; extL.color.set(0xffc890); extI = 1.7; pending(0.055, 30, 3.8, 1); } else { shield.st.flare = 0.7; pending(0.055, 12, 2.4, 0.6); } },
     /** A blocked blow drives the shield back into the arm. */
     blockHit() { kPL.kick(rand(-0.6, 0.2), rand(-0.5, 0.3), 4.6); kRL.kick(rand(-5, -2), rand(-2, 2), rand(2, 5)); body.kick(rand(-0.15, 0.15), -0.2, 0.9); bodyR.kick(0.4, rand(-0.4, 0.4), rand(-0.6, 0.6)); buckle.v += 7; shield.st.flare = Math.max(shield.st.flare, 0.9); shield.st.spin += 16; pending(0, 14, 2.6); },
     throwShield() { play(L, LT.throw); play(R, RT.throwSwing); thrown = true; thT = 0; caT = 9; body.kick(-0.2, 0, 0.35); shield.st.spin = 30; armL.hand('fist', 30); },
@@ -100,10 +101,17 @@ export function createViewmodel(E) {
     muzzle: (out) => muzzleAt(out), light(color, intensity = 8) { extL.color.set(color); extI = Math.max(extI, Math.min(intensity * 0.22, 3.2)); },
     update,
   };
-  let meleeT = 9; const pend = { t: 9, at: 0, n: 0, sp: 0 }; function pending(at, n, sp) { pend.t = 0; pend.at = at; pend.n = n; pend.sp = sp; }
+  let meleeT = 9; const pend = { t: 9, at: 0, n: 0, sp: 0, ring: 0 }; function pending(at, n, sp, ring = 0) { pend.t = 0; pend.at = at; pend.n = n; pend.sp = sp; pend.ring = ring; }
 
+  const base = [hemi, fill, key].map((l) => l.color.clone()), sky = new THREE.Color(), RIM = VM.uRimColor.value, warm0 = new THREE.Color(0.84, 1.0, 1.16);
+  /** The weapon sits in the world: its rim and ambient light follow the fog of the zone, and its white light counters the red grade so bone stays bone. */
+  function mood(dt) {
+    const fog = E.scene.fog?.color, k = 1 - Math.exp(-3 * dt), w = 0.45 + 0.55 * clamp(E.post?.p?.warmth ?? 1); if (fog) { const m = Math.max(fog.r, fog.g, fog.b, 0.02); sky.setRGB(fog.r / m, fog.g / m, fog.b / m); } else sky.set(0x8090b0);
+    RIM.r += (0.3 + sky.r * 0.36 - RIM.r) * k; RIM.g += (0.36 + sky.g * 0.26 - RIM.g) * k; RIM.b += (0.42 + sky.b * 0.2 - RIM.b) * k;
+    [hemi, fill, key].forEach((l, i) => { const c = base[i]; l.color.setRGB(c.r * lerp(1, warm0.r, w), c.g * lerp(1, warm0.g, w), c.b * lerp(1, warm0.b, w)); });
+  }
   function update(dt, s) {
-    dt = Math.min(dt, 0.05); time += dt; const speed = s.speed || 0, hp = s.health ?? 1; let sprint = s.sprint || 0; const blocking = s.blocking || 0, charging = s.charging || 0;
+    dt = Math.min(dt, 0.05); mood(dt); time += dt; const speed = s.speed || 0, hp = s.health ?? 1; let sprint = s.sprint || 0; const blocking = s.blocking || 0, charging = s.charging || 0;
     // --- weapon swap
     if (next) { swT += dt; if (swT >= TIMING.switchSwap) { cur = next; next = null; show(cur); R.s.p.copy(RP.down.p); R.s.q.copy(RP.down.q); R.s.v.set(0, 0, 0); kRR.kick(3, 0, 2); if (cur === 'jawbreaker') { open.x = 1; open.t = 0; open.v = 0; } else if (cur === 'ribcage') { guns.ribcage.st.rate = 26; guns.ribcage.st.shake = 1; } else guns.extinction.st.burst = 0.7; } } else swT += dt;
     // --- base poses
@@ -116,7 +124,7 @@ export function createViewmodel(E) {
     // --- shield state
     thT += dt; caT += dt; if (thrown && thT > 0.7 && s.shieldOut === false) thrown = false; mount.visible = !out; if (thrown) { if (thT >= 0.085) armL.hand('open', 45); if (thT > 0.5) armL.hand('claw', 8); } else if (out) armL.hand('claw', 10); else if (caT > 0.1) armL.hand('fist', 20);
     // --- shotgun rack
-    if (rackT < 9) { rackT += dt; if (rackT >= TIMING.shotgunOpen && rackT < TIMING.shotgunClose) open.t = 1; if (!ejected && rackT >= TIMING.shotgunEject) { ejected = true; eject(); } if (!shut && rackT >= TIMING.shotgunClose) { shut = true; open.t = 0; open.v -= 9; kRR.kick(-3.5, 0, -2.5); kPR.kick(0, 0.7, -0.6); } if (rackT > TIMING.shotgunCycle) rackT = 9; } else open.t = 0;
+    if (rackT < 9) { rackT += dt; if (rackT >= TIMING.shotgunOpen && rackT < TIMING.shotgunClose) open.t = 1; if (!ejected && rackT >= TIMING.shotgunEject) { ejected = true; eject(); } if (!shut && rackT >= TIMING.shotgunClose) { shut = true; open.t = 0; open.v -= 12; kRR.kick(-5, 0, -3.5); kPR.kick(0, 1.0, -1.0); body.kick(0, -0.22, 0.12); } if (rackT > TIMING.shotgunClose + 0.09 && guns.jawbreaker.st.cock < 1) { guns.jawbreaker.st.cock = 1; kRR.kick(1.4, 0, 0.8); } if (rackT > TIMING.shotgunCycle) rackT = 9; } else { open.t = 0; guns.jawbreaker.st.cock = 1; }
     open.step(dt); if (open.x < 0) { open.x = 0; if (open.v < -2) { kRR.kick(open.v * -0.18, 0, open.v * 0.1); guns.jawbreaker.st.eye = 2.5; } open.v *= -0.3; } guns.jawbreaker.st.open = open.x; guns.jawbreaker.shells.visible = !(rackT > TIMING.shotgunEject && rackT < TIMING.shotgunClose - 0.09);
     // --- slam impact
     slT += dt; if (!slamHitDone && slT >= TIMING.slamHit) { slamHitDone = true; body.kick(0, -1.5, 0.5); bodyR.kick(-1.4, rand(-0.3, 0.3), rand(-0.8, 0.8)); if (cur === 'extinction') { guns.extinction.st.burst = 1; kRR.kick(5, 0, 2); muzzleAt(flash.root.position); rig.worldToLocal(flash.root.position); flash.fire(1.3, 0.12, 0.2); sparks.burst(flash.root.position, UP, 26, 2.6, 0.9); flashI = 6; flashL.color.set(0xff7a28); } else { shield.st.flare = 1.4; pending(0, 26, 3); } }
@@ -136,20 +144,20 @@ export function createViewmodel(E) {
     // --- guns
     const g = guns[cur]; if (cur === 'ribcage') { g.st.spin = Math.max(s.spin || 0, g.st.spin - dt * 2.5); const rr = g.st.rate / 30; gunRoot.position.x += Math.sin(time * 71) * 0.0014 * rr; gunRoot.position.y += Math.sin(time * 63) * 0.0014 * rr; } if (cur === 'extinction') g.st.charge = s.meteorCharge || 0; g.update(dt, time);
     // --- effects
-    pend.t += dt; if (pend.n && pend.t >= pend.at) { shield.root.getWorldPosition(v1); rig.updateMatrixWorld(); rig.worldToLocal(v1); v1.z -= 0.1; sparks.burst(v1, v2.set(0.15, 0.5, -0.2), pend.n, pend.sp, 1); pend.n = 0; }
+    pend.t += dt; if (pend.n && pend.t >= pend.at) { if (pend.ring) { const k = pend.ring; kRL.kick(-5 * k, 3 * k, -7 * k); kPL.kick(0, 0.5 * k, 2.4 * k); buckle.v += 9 * k; body.kick(0.15 * k, 0, 0.8 * k); bodyR.kick(0.5 * k, 0.4 * k, 0.8 * k); } shield.root.getWorldPosition(v1); rig.updateMatrixWorld(); rig.worldToLocal(v1); v1.z -= 0.1; sparks.burst(v1, v2.set(0.15, 0.5, -0.2), pend.n, pend.sp, 1); pend.n = 0; }
     smokeT += dt; if (smokeT > 0.12 && smokeT < 1.1 && cur !== 'extinction' && Math.random() < dt * 14) { muzzleAt(v1); rig.worldToLocal(v1); smoke.puff(v1, rand(-0.02, 0.02), 0.16, 0.02, 0.09, 0.8, 0.12, 0.13); }
     if (flash.root.visible && cur !== 'extinction') { muzzleAt(flash.root.position); rig.worldToLocal(flash.root.position); }
     flash.update(dt); sparks.update(dt); smoke.update(dt); shells.update(dt);
     flashI = damp(flashI, 0, 20, dt); extI = damp(extI, 0, 11, dt); flashL.intensity = flashI; flashL.position.copy(flash.root.position).add(v2.set(-0.02, 0.12, 0.12)); extL.intensity = extI; coreL.intensity = out ? 0 : 0.14 * shield.st.heat + shield.st.flare * 0.8; shield.root.getWorldPosition(coreL.position); coreL.position.z += 0.05; shardL.intensity = cur === 'extinction' ? 0.25 + (s.meteorCharge || 0) * 0.8 + guns.extinction.st.burst * 3 : 0; if (cur === 'extinction') muzzleAt(shardL.position);
-    M.scar.color.setRGB(1, 0.145, 0.007).multiplyScalar(2.2 + (1 - hp) * 1.8 * (0.6 + 0.4 * Math.sin(time * 6)) + extI * 0.2 + bw.charge * 1.5);
+    M.scar.uniforms.uHeat.value = 0.8 + (1 - hp) * 0.8 * (0.6 + 0.4 * Math.sin(time * 6)) + extI * 0.12 + bw.charge * 0.6;
   }
-  function eject() { const j = guns.jawbreaker; for (let i = 0; i < 4; i++) { v1.set(((i % 2) * 2 - 1) * 0.029, 0.082 + (i < 2 ? 0.029 : -0.029), -0.1); j.hinge.children[0].localToWorld(v1); rig.worldToLocal(v1); shells.eject(v1, gunQ, 0.35 + rand(0, 0.55) - (i % 2 ? 0 : 0.5), 1.5 + rand(0, 0.6), 0.75 + rand(0, 0.4)); } smoke.puff(v1, 0.05, 0.4, 0.1, 0.24, 0.6, 0.7, 0.26); sparks.burst(v1, UP, 8, 1.3, 0.6); kRR.kick(1.6, 0, 1.2); }
+  function eject() { const j = guns.jawbreaker; for (let i = 0; i < 4; i++) { v1.set(((i % 2) * 2 - 1) * j.spread[0], j.breech.y + (i < 2 ? 1 : -1) * j.spread[1], -0.1); j.low.localToWorld(v1); rig.worldToLocal(v1); shells.eject(v1, gunQ, 0.95 + rand(0, 0.8), 1.5 + rand(0, 0.8), 0.05 + rand(0, 0.3)); } smoke.puff(v1, 0.05, 0.4, 0.1, 0.24, 0.6, 0.7, 0.26); sparks.burst(v1, UP, 8, 1.3, 0.6); kRR.kick(1.6, 0, 1.2); }
   // compile everything once so the first switch or shot does not hitch
   for (const k in guns) guns[k].root.visible = true; flash.root.visible = true; try { E.renderer.compile(scene, E.vm.camera); } catch { /* compile is only a warm-up */ } show(cur); flash.root.visible = false;
   return vm;
 }
-/** Small painted reflection map: black sky, burning horizon ahead, so iron has something to mirror. */
+/** Small painted reflection map: dark sky, pale horizon ahead and a soft panel over the left shoulder, so iron has something to mirror in any zone. */
 function makeEnv(renderer) {
-  const s = new THREE.Scene(), m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; void main(){ vec3 n=normalize(d); float h=n.y; vec3 c=mix(vec3(.16,.035,.02),vec3(.03,.012,.02),smoothstep(-.1,.6,h)); c+=vec3(1.4,.34,.07)*exp(-abs(h-.05)*7.)*(.35+.65*smoothstep(.4,-1.,n.z)); c+=vec3(6.,2.,.6)*smoothstep(.93,.99,dot(n,normalize(vec3(.1,.3,-1.)))); c+=vec3(1.1,.8,.62)*smoothstep(.72,.95,dot(n,normalize(vec3(-.6,.75,.4)))); gl_FragColor=vec4(c,1.); }' });
+  const s = new THREE.Scene(), m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d; void main(){ d=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; void main(){ vec3 n=normalize(d); float h=n.y; vec3 c=mix(vec3(.045,.042,.040),vec3(.05,.055,.066),smoothstep(-.1,.6,h)); c+=vec3(.95,.82,.66)*exp(-abs(h-.05)*8.)*(.2+.8*smoothstep(.4,-1.,n.z)); c+=vec3(4.,3.1,2.1)*smoothstep(.93,.99,dot(n,normalize(vec3(.1,.3,-1.)))); c+=vec3(1.1,.8,.62)*smoothstep(.72,.95,dot(n,normalize(vec3(-.6,.75,.4)))); gl_FragColor=vec4(c,1.); }' });
   s.add(new THREE.Mesh(new THREE.SphereGeometry(5, 24, 16), m)); const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.02).texture; p.dispose(); m.dispose(); return t;
 }

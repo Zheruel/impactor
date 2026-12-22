@@ -1,7 +1,7 @@
 // Renderer, scenes, resize and adaptive resolution. No game rules here.
 import * as THREE from 'three';
 import { patchFog, G, SUN_DIR } from '../render/materials.js';
-import { buildTextures } from '../render/textures.js';
+import { buildTextures, loadPainted } from '../render/textures.js';
 import { Post } from '../render/post.js';
 
 export function createEngine(canvas) {
@@ -14,17 +14,18 @@ export function createEngine(canvas) {
   const camera = new THREE.PerspectiveCamera(90, 1, 0.08, 900); camera.rotation.order = 'YXZ';
   const vm = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(58, 1, 0.01, 20) };
   const post = new Post(renderer);
-  const E = { renderer, scene, camera, vm, post, time: 0, scale: 1, maxPixelRatio: 1.5, vmVisible: true };
+  const E = { ready: loadPainted(renderer), renderer, scene, camera, vm, post, time: 0, scale: 1, maxPixelRatio: 1.5, vmVisible: true };
   // Caps internal resolution near 1080p; the paint filter hides the difference.
   E.resize = () => { const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio, E.maxPixelRatio, Math.max(0.6, Math.sqrt(2.1e6 / (w * h)))) * E.scale; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); canvas.style.width = '100%'; canvas.style.height = '100%'; for (const c of [camera, vm.camera]) { c.aspect = w / h; c.updateProjectionMatrix(); } post.setSize(Math.floor(w * pr), Math.floor(h * pr)); };
   addEventListener('resize', E.resize); E.resize();
-  let acc = 0, n = 0, cool = 0; E.adaptive = true;
+  let acc = 0, n = 0, cool = 0, good = 0, tries = 0; E.adaptive = true;
   E.render = (dt) => {
     E.time += dt; G.uTime.value = E.time; renderer.info.reset(); const c = E.cine; if (c) post.render(c.scene, c.camera, c.vm || null, E.time); else post.render(scene, camera, E.vmVisible ? vm : null, E.time);
   };
   /** Feed real frame time (s). Drops or raises internal resolution to hold 60fps. */
   E.pace = (real) => { if (!E.adaptive || real > 0.2) return; acc += real; n++; if (acc < 1.5) return; const avg = acc / n; acc = n = 0; if (cool-- > 0) return;
-    if (avg > 0.0195 && E.scale > 0.6) { E.scale = Math.max(0.6, E.scale - 0.12); cool = 2; E.resize(); } };
+    if (avg > 0.0195) { good = 0; cool = 2; if (post.level > 1) post.setQuality(post.level - 1); else if (E.scale > 0.75) { E.scale -= 0.12; E.resize(); } else if (post.level > 0) post.setQuality(0); else if (E.scale > 0.6) { E.scale = Math.max(0.6, E.scale - 0.12); E.resize(); } }
+    else if (avg < 0.0175 && tries < 4 && (E.scale < 1 || post.level < 3)) { if (++good >= 8) { good = 0; tries++; cool = 2; if (E.scale < 1) { E.scale = Math.min(1, E.scale + 0.12); E.resize(); } else post.setQuality(post.level + 1); } } else good = 0; };
   return E;
 }
 /** Standard light rig, shared by game, viewer and viewmodel so models look the same everywhere. */

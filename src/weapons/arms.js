@@ -6,6 +6,7 @@ import { horn, plate, place, merge } from '../sculpt/parts.js';
 import { fbm3, noise3, ridge3, clamp, smoothstep, damp, TAU } from '../core/util.js';
 import { mats, paintGeo, mixHex, P, C, sdf, lathe } from './mats.js';
 import { shell } from './shield.js';
+import { bakeBuilt } from './relic.js';
 
 export const FORE = 0.4, UPPER = 0.42; // bone lengths
 const FX = [0.045, 0.015, -0.015, -0.044], FL = [0.95, 1.06, 1, 0.82], F1 = 0.056, F2 = 0.042, F3 = 0.036, PZ = -0.535; // finger rows, lengths
@@ -21,7 +22,7 @@ function buildArm(x) {
   FX.forEach((fx, i) => { const l = FL[i]; bones.push({ name: `f${i}a`, parent: 'hand', pos: [x * fx, 0.004, PZ] }, { name: `f${i}b`, parent: `f${i}a`, pos: [x * fx, 0.004, PZ - F1 * l] }, { name: `f${i}c`, parent: `f${i}b`, pos: [x * fx, 0.004, PZ - (F1 + F2) * l] }); });
   const TH = [[0.042, -0.012, -0.45], [0.082, -0.022, -0.492], [0.1, -0.026, -0.54], [0.108, -0.028, -0.582]].map(([a, b, c]) => [x * a, b, c]);
   bones.push({ name: 'ta', parent: 'hand', pos: TH[0] }, { name: 'tb', parent: 'ta', pos: TH[1] }, { name: 'tc', parent: 'tb', pos: TH[2] });
-  const s = new Sculpt({ bones, cell: 0.0165, blend: 0.03 }); const m = { k: 0.018 }, w = { k: 0.03 }; const F = 'fore', U = 'upper';
+  const s = new Sculpt({ bones, cell: 0.0148, blend: 0.03 }); const m = { k: 0.0085 }, w = { k: 0.02 }; const F = 'fore', U = 'upper';
   // forearm: brachioradialis roll, three extensor cords, flexor mass, ulna ridge
   s.limb(F, [0, 0, 0.02], [0, 0, -0.4], 0.06, 0.047, w)
     .limb(F, [x * 0.052, 0.03, 0.05], [x * 0.066, 0.03, -0.09], 0.044, 0.056, m).limb(F, [x * 0.066, 0.03, -0.09], [x * 0.036, 0.015, -0.3], 0.056, 0.02, m)
@@ -39,10 +40,10 @@ function buildArm(x) {
   // veins: half-buried cords that follow the finished surface
   const vein = (pts, r) => { const p = skinPath(s, x, pts, -0.001); return () => { for (let i = 0; i < p.length - 1; i++) s.limb(p[i][2] > 0.02 ? U : F, p[i], p[i + 1], r, r * 0.92, { k: 0.009, tag: 'vein' }); }; };
   const add = [vein([[-0.31, 0.5], [-0.25, 0.75], [-0.2, 0.55], [-0.14, 0.8], [-0.08, 0.62], [-0.02, 0.9]], 0.0085), vein([[-0.2, 0.55], [-0.15, 0.2], [-0.09, 0.1], [-0.04, -0.15]], 0.0075), vein([[-0.3, -0.5], [-0.24, -0.75], [-0.17, -0.6], [-0.1, -0.9], [-0.03, -0.7]], 0.008), vein([[0.34, 0.3], [0.28, 0.5], [0.22, 0.35], [0.15, 0.6], [0.08, 0.4]], 0.0085), vein([[-0.27, 1.9], [-0.2, 2.2], [-0.13, 1.95], [-0.06, 2.3]], 0.0075)]; add.forEach((f) => f());
-  s.displace((px, py, pz) => (pz > -0.36 ? fbm3(px * 30, py * 30, pz * 16, 2) * 0.0022 + noise3(px * 90, py * 90, pz * 14) * 0.0009 : 0), 0.004);
+  s.displace((px, py, pz) => (pz > -0.36 ? fbm3(px * 30, py * 30, pz * 16, 2) * 0.0016 - (1 - ridge3(px * 34, py * 34, pz * 4.5, 2)) * 0.0055 + 0.0014 : 0), 0.004);
   // scars: molten cuts with swollen dark lips
   const cuts = [[[-0.235, 0.15], [-0.17, 0.5], [-0.12, 0.35], [-0.05, 0.75]], [[-0.2, -0.95], [-0.13, -0.7], [-0.07, -0.85]], [[-0.11, 1.35], [-0.04, 1.2], [0.0, 1.45]], [[0.1, 0.7], [0.18, 0.25], [0.27, 0.45]], [[-0.16, 2.6], [-0.09, 2.9], [-0.02, 2.7]]];
-  const scars = cuts.map((c) => horn(skinPath(s, x, c, 0.0005), (t) => 0.0052 * Math.sin(Math.PI * clamp(t * 0.94 + 0.03)) + 0.0006, { sides: 4, segs: 9, flat: 0.8 })); const cutP = cuts.flatMap((c) => { const q = skinPath(s, x, c); const o = []; for (let i = 0; i < q.length - 1; i++) for (let t = 0; t < 1; t += 0.12) o.push(q[i].map((v, k) => v + (q[i + 1][k] - v) * t)); return o; });
+  const scars = cuts.map((c) => horn(skinPath(s, x, c, -0.0008), (t) => 0.0034 * Math.sin(Math.PI * clamp(t * 0.94 + 0.03)) * (0.7 + 0.3 * Math.sin(t * 23)) + 0.0005, { sides: 4, segs: 9, flat: 0.8 })); const cutP = cuts.flatMap((c) => { const q = skinPath(s, x, c); const o = []; for (let i = 0; i < q.length - 1; i++) for (let t = 0; t < 1; t += 0.12) o.push(q[i].map((v, k) => v + (q[i + 1][k] - v) * t)); return o; });
   s.attach('scar', F, merge(scars.filter((_, i) => i !== 3))); s.attach('scar', U, scars[3]);
 
   // ---- gauntlet (all rigid pieces, one per bone)
@@ -69,18 +70,24 @@ function buildArm(x) {
     for (let i = 0; i < pr.length - 1; i++) for (let j = 0; j < N - 1; j++) { const o = i * N + j; idx.push(o, o + N, o + 1, o + 1, o + N, o + N + 1); } const e0 = pos.length / 3; pos.push(0, 0, 0, 0, 0, -L * 0.97); for (let j = 0; j < N - 1; j++) idx.push(e0, j, j + 1, e0 + 1, (pr.length - 1) * N + j + 1, (pr.length - 1) * N + j);
     let q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); q.setIndex(idx); q = q.toNonIndexed(); q.computeVertexNormals(); q.setIndex([...Array(q.attributes.position.count).keys()]); g.push(q);
     if (last) g.push(horn([[0, 0.002, -L * 0.6], [0, 0.004, -L * 1.05], [0, -0.008, -L * 1.5]], [r * 1.12, r * 0.85, 0.001], { sides: 7, segs: 5 }));
-    const o = merge(g); o.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(dx, dy, dz).normalize()), new THREE.Vector3(1, 1, 1))); fossil(bn, o, last ? (px, py, pz, nx, ny, nz, c) => mixHex(c, 0x5a3420, C.bone, 0.75 + noise3(px * 80, py * 80, pz * 80) * 0.4) : plateP); };
+    const o = merge(g); o.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(dx, dy, dz).normalize()), new THREE.Vector3(1, 1, 1))); if (last) fossil(bn, o, (px, py, pz, nx, ny, nz, c) => mixHex(c, 0x2c2016, C.bone, 0.6 + noise3(px * 80, py * 80, pz * 80) * 0.5)); else iron(bn, o); };
   FX.forEach((fx, i) => { const l = FL[i], z1 = PZ - F1 * l, z2 = z1 - F2 * l, y = 0.003; seg(`f${i}a`, [x * fx, y, PZ], [x * fx, y, z1], 0.0185); seg(`f${i}b`, [x * fx, y, z1], [x * fx, y, z2], 0.0165); seg(`f${i}c`, [x * fx, y, z2], [x * fx, y, z2 - F3 * l], 0.0148, true); });
   seg('ta', TH[0], TH[1], 0.025); seg('tb', TH[1], TH[2], 0.02); seg('tc', TH[2], TH[3], 0.0168, true);
+  // black iron ring with spikes on the upper arm, and a chain wound over leather below the elbow
+  { const z0 = 0.16, ringR = 0.156, g = [place(lathe([[ringR - 0.014, -0.03], [ringR, -0.026], [ringR + 0.006, -0.016], [ringR + 0.006, 0.016], [ringR, 0.026], [ringR - 0.014, 0.03]], 26), [0, 0.002, z0], [0.08, 0, 0], [1.02, 1.08, 1])];
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.2, c = Math.cos(a), n = Math.sin(a), q = ringR + 0.002; g.push(horn([[c * q, n * q * 1.06, z0], [c * (q + 0.022), n * (q + 0.022) * 1.06, z0 + 0.002], [c * (q + 0.05), n * (q + 0.05) * 1.06, z0 + 0.012]], [0.017, 0.0125, 0.0008], { sides: 6, segs: 4 })); } iron(U, merge(g)); }
+  { const g = [], n = 46, pt = (i) => { const t = i / n, q = skinPath(s, x, [[-0.055 - t * 0.05, 0.4 + t * TAU * 1.75]], 0.0045)[0]; return new THREE.Vector3(...q); }, ax = new THREE.Vector3(), up = new THREE.Vector3(), sd = new THREE.Vector3(), mt = new THREE.Matrix4();
+    for (let i = 0; i < n; i++) { const p0 = pt(i), p1 = pt(i + 1), len = p0.distanceTo(p1); ax.copy(p1).sub(p0).normalize(); up.set(p0.x, p0.y, 0).normalize().applyAxisAngle(ax, i % 2 ? 0.8 : -0.75); up.addScaledVector(ax, -up.dot(ax)).normalize(); sd.crossVectors(up, ax); const l = new THREE.TorusGeometry(0.0095, 0.0038, 6, 10).scale((len / 2 + 0.0052) / 0.0131, 0.92, 1); g.push(l.applyMatrix4(mt.makeBasis(ax, sd, up).setPosition(p0.add(p1).multiplyScalar(0.5)))); }
+    iron(F, merge(g)); }
   // leather straps at the top of the vambrace
   s.attach('leather', F, paintGeo(merge([-0.232, -0.352].map((z) => place(lathe([[0.066, -0.011], [0.0715, -0.007], [0.0715, 0.007], [0.066, 0.011]], 16), [0, -0.012, z], [0, 0, 0], [z < -0.3 ? 0.86 : 1.16, z < -0.3 ? 0.86 : 1.14, 1]))), (a, b, c0, nx, ny, nz, c) => mixHex(c, 0x24120c, 0x6a3a22, 0.5 + noise3(a * 70, b * 70, c0 * 70))));
 
   const dark = new THREE.Color(), hot = new THREE.Color(0xc24412);
   const built = s.build({ slot: 'skin', paint: (i, c) => {
     if (i.tag === 'glove') return c.set(0x2c1a14).multiplyScalar(0.8 + 0.5 * noise3(i.x * 90, i.y * 90, i.z * 40));
-    const n = fbm3(i.x * 11, i.y * 11, i.z * 11, 4), fib = ridge3(i.x * 26, i.y * 26, i.z * 5, 3); mixHex(c, 0x5e5054, 0xa89c9a, 0.5 + n * 0.9 + (fib - 0.6) * 0.7); if (i.tag === 'vein') c.lerp(dark.set(0x7a5a66), 0.45);
-    c.lerp(dark.set(0x4a2f30), smoothstep(0.8, 0.45, i.ao) * 0.75); const soot = smoothstep(-0.12, -0.26, i.z); c.lerp(dark.set(0x3a2826), soot * 0.55); let d = 1; for (const q of cutP) { const e = (q[0] - i.x) ** 2 + (q[1] - i.y) ** 2 + (q[2] - i.z) ** 2; if (e < d) d = e; } d = Math.sqrt(d); c.lerp(dark.set(0x3a1410), smoothstep(0.022, 0.008, d) * 0.8); c.lerp(hot, smoothstep(0.05, 0.012, d) * 0.4); return c; } });
-  return built;
+    const n = fbm3(i.x * 11, i.y * 11, i.z * 11, 4), fib = ridge3(i.x * 26, i.y * 26, i.z * 5, 3); mixHex(c, 0x2e2c2b, 0x9c9992, 0.42 + n * 0.8 + (fib - 0.62) * 1.7); if (i.tag === 'vein') c.lerp(dark.set(0x3e3a40), 0.55);
+    c.lerp(dark.set(0x120d0c), smoothstep(0.92, 0.5, i.ao) * 0.85); const soot = smoothstep(-0.12, -0.26, i.z); c.lerp(dark.set(0x141110), soot * 0.7); let d = 1; for (const q of cutP) { const e = (q[0] - i.x) ** 2 + (q[1] - i.y) ** 2 + (q[2] - i.z) ** 2; if (e < d) d = e; } d = Math.sqrt(d); c.lerp(dark.set(0x100605), smoothstep(0.02, 0.006, d) * 0.95); c.lerp(hot, smoothstep(0.02, 0.007, d) * smoothstep(0.002, 0.009, d) * 0.22); return c; } });
+  return bakeBuilt(built, { angle: 68 });
 }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _z = new THREE.Vector3(), _y = new THREE.Vector3(), _x = new THREE.Vector3(), _m = new THREE.Matrix4(), _e = new THREE.Euler();

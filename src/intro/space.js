@@ -72,39 +72,63 @@ void main(){ vec3 u=unmap(vUv); float dc; vec2 dir; float hell=hellAt(u,dc,dir);
   // smoke: torn plumes that stream away from the crater and spiral out of it
   vec3 ps=vec3(dir*1.7,log(dc+.05)*1.1); float tw=log(dc+.04)*1.6; ps.xy=mat2(cos(tw),-sin(tw),sin(tw),cos(tw))*ps.xy; ps+=(vec3(fbm(p*5.,5),fbm(p*5.+3.,5),fbm(p*5.+7.,5))-.5)*1.5; float s1=rdg(ps*1.25,6), s2=fbm(ps*4.2+4.,6); float sm=smoothstep(.33,.72,s1*.62+s2*.5)*smoothstep(.06,.5,hell); sm*=smoothstep(.13,.26,dc)*.95+.05; 
   vec3 ph=p*4.+w*2.+vec3(0.,p.y*6.,0.); sm=max(sm*smoothstep(1.9,.5,dc),smoothstep(.52,.72,fbm(ph,6))*smoothstep(.12,.6,hell)*.8); float drift=smoothstep(.55,.75,fbm(p*vec3(2.,9.,2.)+w*2.2+4.,6))*smoothstep(.08,.24,hell)*(1.-smoothstep(.3,.6,hell))*.6; sm=max(sm,drift);
-  gl_FragColor=vec4(c,sm,fine,1.); }`;
+  gl_FragColor=vec4(c,sm,fine,hell); }`;
 
 /** size: map resolution. Returns { root, planet, update(camPos), uniforms, dispose() }. Planet centre sits at root + centre. */
 export function createSpace(renderer, tex, { size = 3072, centre = new THREE.Vector3(0, 0, 0) } = {}) {
   const own = [], tU = { tCr: { value: tex.satcrater }, tLv: { value: tex.lava }, tGr: { value: tex.satgreen }, tCl: { value: tex.satcloud } }, hRT = bake(renderer, size, HEIGHT, tU, { type: THREE.FloatType, mips: false }), tH = { value: hRT.texture };
   const colRT = bake(renderer, size, COLOR, { tH, ...tU }), relRT = bake(renderer, size, RELIEF, { tH, uE: { value: 1 / size } }), clRT = bake(renderer, 2048, CLOUD, tU); hRT.dispose(); own.push(colRT, relRT, clRT);
   const root = new THREE.Group(), face = new THREE.Matrix3(), L = new THREE.Vector3(-0.8, 0.52, 0.06).normalize();
-  const u = { tC: { value: colRT.texture }, tR: { value: relRT.texture }, tK: { value: clRT.texture }, tLv: tU.tLv, tGr: tU.tGr, uTime: G.uTime, uL: { value: L }, uS: { value: SUN_DIR }, uFace: { value: face }, uC: { value: centre }, uR: { value: R_PLANET }, uMark: { value: 0 }, uHeat: { value: 1 }, uDrift: { value: 0 } };
+  const u = { tC: { value: colRT.texture }, tR: { value: relRT.texture }, tK: { value: clRT.texture }, tLv: tU.tLv, tGr: tU.tGr, uTime: G.uTime, uL: { value: L }, uS: { value: SUN_DIR }, uFace: { value: face }, uC: { value: centre }, uR: { value: R_PLANET }, uStorm: { value: 1 }, uFront: { value: 1 }, uHeat: { value: 1 }, uDrift: { value: 0 } };
   const VS = 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }';
-  const planet = new THREE.Mesh(new THREE.SphereGeometry(R_PLANET, 160, 96), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: /* glsl */`${NOISE}${MAP}
-    uniform sampler2D tC,tR,tK,tLv,tGr; uniform float uTime,uR,uMark,uHeat,uDrift; uniform vec3 uL,uS,uC; uniform mat3 uFace; varying vec3 vW;
-    const vec3 CR=${glv(CRATER)}, CT=${glv(T)}, CB=${glv(B)};
-    void main(){ vec3 N=normalize(vW-uC), V=normalize(cameraPosition-vW); vec3 p=N*uFace; float nv=max(dot(N,V),0.); // p: face space
-      vec3 vF=V*uFace, lF=uL*uFace; vec2 uv=tomap(p); vec4 A=texture2D(tC,uv), R=texture2D(tR,uv); vec3 alb=A.rgb*A.rgb; float hz=smoothstep(-.1,.12,p.x*2.6); float d1=dot(texture2D(tGr,uv*13.).rgb,vec3(.33))/.075, d2=dot(min(texture2D(tLv,uv*21.).rgb,vec3(.12)),vec3(.33))/.035; alb*=mix(mix(1.,d1,.55*(1.-R.a)),mix(1.,d2,.6),hz); float water=R.a, lava=R.b*2.;
-      float hot=textureLod(tR,uv,4.).b*2., glow=textureLod(tR,uv,6.).b*2.;
-      // clouds float above the ground: shift by view, and cast shadows along the light
-      vec3 pc=normalize(p+vF*.0022/max(nv,.25)); vec2 dr=vec2(uDrift,uDrift*.3); vec2 uc=tomap(pc)+dr; vec4 K=texture2D(tK,uc); float cl=K.r, sm=K.g; float sh=texture2D(tK,tomap(normalize(p+lF*.0045))+dr).r;
-      float g=dot(N,uL); float day=smoothstep(-.2,.55,g); vec2 rn=(R.rg*2.-1.); vec3 n=normalize(p+vec3(rn,0.)*1.5); float d=max(dot(n,lF)+.1,0.); float dt=clamp(dot(n,normalize(lF+vec3(0.,.0,.35)))*1.25+.1,0.,1.4);
-      vec3 sunC=mix(vec3(1.35,.46,.16),vec3(1.2,1.06,.88),smoothstep(.0,.5,g)); vec3 amb=vec3(.045,.065,.13)*(.35+.65*day)+vec3(.035,.012,.012);
-      vec3 col=alb*(sunC*dt*day*1.7*(1.-.7*sh*(1.-sm)) + amb*.6);
-      // sea: glitter toward the eclipse
-      vec3 H=normalize(uL+V+uS*.35); float wv=0.; float sp=0.; col+=water*vec3(1.4,.8,.36)*sp*day*.55*(1.-cl)+water*vec3(.9,.45,.16)*pow(max(dot(reflect(-V,normalize(N+vec3(rn,0.)*.1)),normalize(uS+vec3(-.25,.1,0.))),0.),9.)*.3*(1.-cl)+water*vec3(.006,.02,.07)*pow(1.-nv,2.)*day;
-      // molten ground, breathing
-      float pl=.82+.3*sin(uTime*.7+fbm(p*9.,2)*14.); float l=lava*pl*uHeat; l*=.35+.65*smoothstep(.05,.8,l); vec3 em=vec3(1.,.1,.008)*l*1.5+vec3(1.,.42,.06)*l*l*2.2+vec3(1.,.75,.35)*max(l-.8,0.)*4.; em+=vec3(1.,.1,.012)*(hot*.07+glow*.09)*uHeat*(.15+2.*alb.r); col+=em;
-      // clouds: lit tops, long shadows, gold toward the terminator
-      float c2=texture2D(tK,tomap(normalize(pc+lF*.0022))+dr).r; float cd=clamp(.62+(cl-c2)*2.2,.12,1.5); vec3 cc=mix(vec3(.85,.34,.16),vec3(1.02,1.0,.98),smoothstep(.02,.45,g))*cd*(day*(.3+.45*cl)+.006)+vec3(.006,.009,.02); cc+=vec3(1.,.16,.02)*glow*.22; col=mix(col,cc,clamp(cl*1.25,0.,.96));
-      // smoke: black above, lit from below by what burns under it
-      float s2=texture2D(tK,uc+vec2(-.003,.004)).g; float se=clamp((sm-s2)*3.+.5,0.,1.3); vec3 sc=vec3(.007,.0045,.005)*(.6+se)+vec3(.16,.06,.03)*se*day*.6+vec3(1.,.12,.014)*(hot*.09+glow*.2)*uHeat*(.2+.8*(1.-sm))*(.25+se*se); col=mix(col,sc,sm*.83);
-      // target mark: three claw rings burned round the crater
-      if(uMark>.001){ float dc=acos(clamp(dot(p,CR),-1.,1.)); vec2 q=vec2(dot(p,CT),dot(p,CB)); float a=atan(q.y,q.x); float rr=mix(.4,.104,uMark<1.?1.-pow(1.-uMark,3.):1.); float seg=smoothstep(.36,.42,abs(fract(a/6.2832*3.+.25+uTime*.02)-.5)); float w=.0011+.0022*seg; float ring=smoothstep(w,w*.35,abs(dc-rr))*(1.-seg*.0)*step(.09,abs(fract(a/6.2832*3.+.25+uTime*.02)-.5)); float th=smoothstep(.012,.004,abs(q.x*0.+sin(a*1.5+.785*0.-uTime*.0)*0.+1.)); float ri=smoothstep(.0011,.0004,abs(dc-rr*1.13))*step(.5,fract(a/6.2832*48.))*.7; col+=vec3(3.4,1.5,.35)*(ring+ri)*smoothstep(0.,.25,uMark); }
-      // air: blue on the living side, furnace red on the other, burning gold along the limb nearest the eclipse
-      float hs=smoothstep(-.1,.3,p.x*2.6-.05); float f=pow(1.-nv,3.2); vec3 air=mix(vec3(.035,.1,.36),vec3(.26,.028,.006),hs)*(day*.9+hs*.25+.05); col=mix(col,air,clamp(f*.8+.03*day*(1.-hs),0.,.85)); float nearS=pow(max(dot(normalize(N-V*dot(N,V)),normalize(uS-V*dot(uS,V))),0.),4.); col+=vec3(2.2,.95,.3)*pow(1.-nv,9.)*(nearS*1.7+.05*day)+vec3(1.,.4,.12)*pow(1.-nv,4.)*nearS*.12;
+  const planet = new THREE.Mesh(new THREE.SphereGeometry(R_PLANET, 256, 160), new THREE.ShaderMaterial({ uniforms: u, vertexShader: VS, fragmentShader: /* glsl */`${NOISE}${MAP}
+    uniform sampler2D tC,tR,tK,tLv,tGr; uniform float uTime,uR,uHeat,uDrift,uStorm,uFront; uniform vec3 uL,uS,uC; uniform mat3 uFace; varying vec3 vW;
+    const float TOP=.0068; // cloud tops, in planet radii
+    void main(){
+      vec3 N=normalize(vW-uC), V=normalize(cameraPosition-vW), p=N*uFace, vF=V*uFace, lF=uL*uFace; float nv=max(dot(N,V),0.), D=distance(cameraPosition,vW);
+      float near=smoothstep(1500.,250.,D); vec2 dr=vec2(uDrift,uDrift*.3);
+      // ---- cloud deck: march down through it, so towers stand up and hide what is behind them
+      vec2 base=tomap(p), fw=fwidth(base)*2048.; float lod=clamp(log2(max(fw.x,fw.y))-.4,0.,6.);
+      // detail follows the spiral inside the storm and is even elsewhere
+      vec2 ey=base+dr-vec2(.402,.556); float er=length(ey), sw=smoothstep(.125,.05,er), an=atan(ey.y,ey.x)+2.6*log(er+.004); vec2 sc2=vec2(cos(an),sin(an)); vec3 sq=vec3(sc2*2.2,er*210.);
+      float grit=mix(fbm2(base*190.,5),fbm(sq,5),sw*.72), grit2=mix(.5,mix(fbm2(base*820.,3),fbm2(base*620.+ey*90.,3),sw),near); float erode=(grit-.5)*mix(.78,.5,sw)+(grit2-.5)*.24;
+      float cl=0., hc=0., pd=0., ph=1.; vec3 pc=p; float eye=smoothstep(.0035,.0075,er+(grit-.5)*.002);
+      for(int i=0;i<16;i++){ float h=1.-(float(i)+.5)/16.; vec3 q=normalize(p+vF*TOP*h/max(nv,.14)); float c=textureLod(tK,tomap(q)+dr,lod).r*eye; c=max(c-.16,0.)*1.19; c+=erode*smoothstep(.0,.3,c)*(1.15-c); float d=c-(h*.92+.05); if(d>0.){ float k=pd/(pd+d+1e-4); hc=mix(ph,h,k); pc=normalize(p+vF*TOP*hc/max(nv,.14)); cl=c; break; } pd=-d; ph=h; }
+      // ---- ground
+      vec2 uv=base; vec4 A=texture2D(tC,uv), R=texture2D(tR,uv); vec3 alb=A.rgb*A.rgb; float hell=texture2D(tK,uv).a, live=1.-smoothstep(.15,.5,hell), water=R.a;
+      float d1=dot(texture2D(tGr,uv*13.).rgb,vec3(.33))/.075, d2=dot(min(texture2D(tLv,uv*21.).rgb,vec3(.12)),vec3(.33))/.035;
+      alb*=mix(mix(1.,d1,.6*(1.-water)),mix(1.,d2,.75),1.-live); alb=mix(alb,mix(vec3(dot(alb,vec3(.3,.55,.15))),pow(alb,vec3(1.2,1.12,1.15)),.86)*vec3(1.02,.98,1.),live*(1.-water));
+      vec2 rn=R.rg*2.-1.; rn+=(vec2(vn2(uv*900.),vn2(uv*900.+7.))-.5)*.5*(1.-water)*(.35+.65*near);
+      float lava=R.b*2., hot=textureLod(tR,uv,4.).b*2., glow=textureLod(tR,uv,6.).b*2.;
+      float g=dot(N,uL), day=smoothstep(-.12,.62,g)*mix(.62,1.,live); vec3 n=normalize(p+vec3(rn,0.)*2.1); float dt=clamp(dot(n,normalize(lF+vec3(0.,0.,.22)))*1.45-.05,0.,1.5);
+      float sh=texture2D(tK,tomap(normalize(p+lF*.0062))+dr).r; vec3 sunC=mix(vec3(1.5,.52,.17),vec3(1.32,1.08,.8),smoothstep(.05,.5,g));
+      vec3 col=alb*(sunC*dt*day*2.05*(1.-.85*smoothstep(.1,.6,sh)*live)+vec3(.03,.05,.11)*(.3+.5*day));
+      // open water: near black, with the eclipse lying across it
+      vec2 wv=vec2(vn2(uv*2600.+uTime*.2),vn2(uv*2600.-uTime*.17+9.))-.5; vec3 Rf=reflect(-V,normalize(N+vec3(wv.x,wv.y,0.)*.1)); float sp=pow(max(dot(Rf,normalize(uS+vec3(-.22,.12,0.))),0.),14.);
+      col=mix(col,alb*(.35+.5*day)+vec3(.004,.016,.05)*pow(1.-nv,2.)*day+vec3(2.6,1.25,.45)*sp*mix(.2,.25+2.2*pow(vn2(uv*3100.+uTime*.3),3.),near),water*live);
+      // ---- molten ground. Thin white-hot seams, black plates between them
+      float pl=.8+.3*sin(uTime*.7+fbm(p*9.,2)*14.); float l=lava*pl*uHeat; l*=.2+.8*smoothstep(.1,.95,l); vec3 em=vec3(1.,.085,.006)*l*1.25+vec3(1.,.42,.06)*l*l*2.4+vec3(1.,.78,.4)*max(l-.75,0.)*5.; em+=vec3(1.,.085,.01)*(hot*.05+glow*.05)*uHeat*(.1+2.4*alb.r); col+=em;
+      // ---- the front: a wall of fire eating into the green, smoke dragged back over the living side
+      float fb=smoothstep(.12,.3,hell+(grit-.5)*.22)*smoothstep(.66,.36,hell+(grit-.5)*.22); float fl=fbm(vec3(uv*210.,uTime*.55),4), ft=pow(smoothstep(.36,.8,fl),1.5)*fb*uFront; col=mix(col,col*.12,smoothstep(.02,.16,hell)*live*.85); col+=vec3(1.,.15,.012)*ft*4.5+vec3(1.,.6,.16)*ft*ft*9.; col+=vec3(1.,.16,.02)*exp(-pow((hell-.22)/.16,2.))*.055*uFront*(.4+dt);
+      // ---- cloud light: hot rim on the lit flank, blue-black in the folds
+      if(cl>0.){ vec2 lu=normalize(lF.xy); float c0=textureLod(tK,tomap(pc)+dr,lod).r, hs=0.; for(int i=1;i<=4;i++){ float s=float(i)*float(i)*.0007+.0006; hs+=max(textureLod(tK,tomap(normalize(pc+lF*s))+dr,lod).r-c0-float(i)*.012,0.); }
+        vec2 e2=ey+lu*.0022; float r2=length(e2), a2=atan(e2.y,e2.x)+2.6*log(r2+.004); float bump=mix(fbm2(base*190.+lu*.5,5),fbm(vec3(vec2(cos(a2),sin(a2))*2.2,r2*210.),5),sw*.72)-grit; if(near>.01) bump+=(fbm2(base*820.+lu*.6,3)-fbm2(base*820.,3))*.55*near;
+        float lit=exp(-hs*4.2)*clamp(.62-bump*3.1,.05,1.25), th=.3+.7*smoothstep(.0,.85,hc); vec3 cc=mix(vec3(1.3,.44,.16),vec3(1.02,.86,.7),smoothstep(.02,.45,g))*lit*day*th*.8+vec3(.016,.025,.062)*(.25+hc); cc+=vec3(1.,.15,.02)*(glow*.1+exp(-pow((hell-.2)/.12,2.))*.14);
+        float storm=smoothstep(.13,.03,er); vec2 cell=floor(uv*46.); float beat=floor(uTime*2.6+h12(cell)*9.); float bolt=step(.93,h12(cell+beat*1.7))*exp(-fract(uTime*2.6+h12(cell)*9.)*7.); float bd=length(fract(uv*46.)-.5); cc+=vec3(.75,.8,1.4)*bolt*storm*smoothstep(.5,.0,bd)*uStorm*(1.4-lit);
+        col=mix(col,cc,smoothstep(.04,.24,cl)*.985); }
+      // ---- smoke over the dead half: soot above, ember light trapped underneath
+      vec2 uc=tomap(normalize(p+vF*.0045/max(nv,.2)))+dr; float sm=texture2D(tK,uc).g, s2=texture2D(tK,uc+vec2(-.003,.004)).g; sm=clamp(sm+(grit-.5)*.5*smoothstep(.05,.4,sm),0.,1.); float se=clamp((sm-s2)*3.4+.45,0.,1.4); vec3 sc=vec3(.0055,.004,.005)*(.5+se)+vec3(.2,.085,.045)*se*day*.8+vec3(1.,.1,.012)*(hot*.07+glow*.13)*uHeat*(.15+.85*(1.-sm))*(.2+se*se); col=mix(col,sc,sm*.86);
+      // ---- air
+      float hs2=smoothstep(.1,.6,hell), f=pow(1.-nv,3.4); vec3 air=mix(vec3(.03,.095,.34),vec3(.22,.022,.005),hs2)*(day*.85+hs2*.22+.03); col=mix(col,air,clamp(f*.82,0.,.88)); vec3 tn=normalize(N-V*dot(N,V)); vec3 ss=uS-V*dot(uS,V); float sl=length(ss), nearS=pow(max(dot(tn,ss/max(sl,1e-3)),0.),4.)*smoothstep(.0,.5,sl); col+=vec3(2.4,1.05,.35)*pow(1.-nv,9.)*(nearS*1.9+.04*day)+vec3(1.,.4,.12)*pow(1.-nv,4.)*nearS*.13;
       gl_FragColor=vec4(col,1.); }` }));
+  // eruption columns: tall soot plumes that climb out of the dead half and flatten where the air ends. One quad each, always turned to the lens
+  const PL = [[0.036, 0.118, 88], [0.062, 0.04, 70], [0.03, -0.085, 96], [0.095, 0.09, 120], [0.2, 0.07, 130], [0.235, -0.075, 105], [0.15, 0.2, 150], [0.31, 0.03, 140], [0.06, 0.235, 120], [0.29, 0.19, 170], [0.075, -0.15, 90], [0.19, -0.19, 100], [0.4, -0.06, 150], [0.05, 0.31, 130]];
+  const plG = new THREE.InstancedBufferGeometry(); plG.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); plG.setIndex([0, 1, 2, 0, 2, 3]); plG.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(PL.flatMap(([x, y, h], i) => [x, y, h, i * 3.71])), 4)); plG.instanceCount = PL.length;
+  const plumes = new THREE.Mesh(plG, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: u, vertexShader: /* glsl */`attribute vec4 iP; uniform mat3 uFace; uniform vec3 uC; uniform float uR; varying vec2 vQ; varying float vS,vD; varying vec3 vN;
+    void main(){ vec3 n=uFace*vec3(iP.xy,sqrt(1.-dot(iP.xy,iP.xy))); vec3 g=uC+n*uR*.9995; vec3 v=normalize(cameraPosition-g), rt=normalize(cross(n,v)); vQ=position.xy; vS=iP.w; vN=n; vec3 w=g+rt*position.x*iP.z*.75+n*position.y*iP.z; vD=1.-abs(dot(n,v)); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+    fragmentShader: /* glsl */`${NOISE} uniform float uTime,uHeat; uniform vec3 uS,uL; varying vec2 vQ; varying float vS,vD; varying vec3 vN;
+    void main(){ float y=vQ.y, t=uTime*.07; float lean=y*y*.34+(fbm(vec3(y*2.6-t*1.5,vS,0.),3)-.5)*.42*y; float x=vQ.x-lean; float cap=smoothstep(.62,.9,y); float w=mix(.05,.3,pow(y,.6))+cap*.32; vec3 q=vec3(x*4.2/(.45+y),y*4.6-t*4.,vS); float n=fbm(q,5), m=fbm(q*2.7+n*1.6,4); float d=1.-abs(x)/w; float a=smoothstep(.0,.3,d*1.15+(n-.5)*1.3+(m-.5)*.5)*smoothstep(1.,.8,y+(n-.5)*.22)*smoothstep(.0,.02,y); 
+      if(a<.01) discard; float under=exp(-y*8.), side=clamp(.5-x/w*.55+(m-.5)*1.4,0.,1.); vec3 c=vec3(.006,.0045,.0055)*(1.+n)+vec3(.42,.22,.13)*side*side*(.1+.26*y)*(.4+.9*m)+vec3(1.,.13,.014)*under*(.5+2.6*pow(m,2.))*uHeat+vec3(1.,.5,.12)*exp(-y*26.)*smoothstep(.75,.2,abs(x)/w)*3.; gl_FragColor=vec4(c,a*.96); }` })); plumes.frustumCulled = false; plumes.renderOrder = 4; root.add(plumes);
   // atmosphere shell: thin halo outside the limb
   const halo = new THREE.Mesh(new THREE.SphereGeometry(R_PLANET * 1.05, 128, 64), new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: VS, fragmentShader: /* glsl */`uniform vec3 uL,uS,uC; uniform float uR; uniform mat3 uFace; varying vec3 vW;
     void main(){ vec3 rd=normalize(vW-cameraPosition), oc=uC-cameraPosition; float t=dot(oc,rd); vec3 c=cameraPosition+rd*t-uC; float h=length(c)/uR-1.; vec3 N=normalize(c); float a=exp(-max(h,0.)*95.)*smoothstep(.05,.03,h); float th=exp(-max(h,0.)*330.); vec3 p=N*uFace; float hs=smoothstep(-.1,.3,p.x*2.6-.05); float day=smoothstep(-.5,.5,dot(N,uL));

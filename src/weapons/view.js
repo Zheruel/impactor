@@ -8,8 +8,8 @@ import { createArm } from './arms.js';
 export const armView = ({ side = 'L', hand = 'fist' } = {}) => { const a = createArm(side); a.hand(hand); const v = new THREE.Vector3(0, 0.6, -0.1), q = new THREE.Quaternion(), s = new THREE.Vector3(0, 0.6, 1); return { root: a.root, update(dt) { a.solve(v, q, null, s); a.update(dt); } }; };
 import { createViewmodel } from './viewmodel.js';
 /** args: { weapon, do: 'fire'|'parry'|'perfect'|'throw'|'melee'|'switch'|'block'|'charge'|'slam'|'sprint'|'walk'|'land', loop }. Also window.vmSheet(do, times, opts) for fixed-step contact sheets. */
-export function createVmView({ weapon = 'jawbreaker', do: act = null, loop = true, charge = 0.5 } = {}, E) {
-  E.vmVisible = true; E.scene.background = new THREE.Color(0x5a1c0c); const vm = createViewmodel(E), root = new THREE.Group(); root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ visible: false })));
+export function createVmView({ weapon = 'jawbreaker', do: act = null, loop = true, charge = 0.5, bg = 'dark' } = {}, E) {
+  E.vmVisible = true; const BG = { dark: 0x0c0608, bright: 0x8f9a86, hell: 0x5a1c0c }; window.vmBg = (k) => { E.scene.background = new THREE.Color(BG[k]); E.scene.fog.color.set(BG[k]); }; window.vmBg(bg); const vm = createViewmodel(E), root = new THREE.Group(); root.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ visible: false })));
   let t = 0, n = 0, time = 0, fireT = 0; const ev = []; const s = { time: 0, speed: 0, sprint: 0, grounded: true, landImpact: 0, lookDX: 0, lookDY: 0, blocking: 0, charging: 0, meteorCharge: charge, spin: 0, shieldOut: false, health: 1 };
   const at = (x, fn) => ev.push([x, fn]); let period = 1.6;
   const start = (a) => { ev.length = 0; t = 0; Object.assign(s, { speed: 0, sprint: 0, blocking: 0, charging: 0, spin: 0, shieldOut: false, landImpact: 0, lookDX: 0 }); period = 1.6;

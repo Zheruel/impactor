@@ -8,10 +8,10 @@
 |---|---|
 | WASD, Shift, Space | Move, sprint, jump |
 | Left mouse | Fire |
-| Right mouse | Block. Tap just before a **cyan** attack lands to parry it |
+| Right mouse | Block. Tap just before a **cyan** attack lands to parry it. A perfect parry makes your next shotgun blast burn |
 | Hold right, then left mouse | Shield charge |
 | Q | Throw or recall the Mawshield |
-| E | Melee, execute dazed enemies |
+| E | Melee, execute dazed enemies, tear open a kneeling giant |
 | 1, 2, 3 or wheel | Jawbreaker, Ribcage, Extinction Event |
 | Esc | Pause and settings |
 
@@ -23,6 +23,6 @@ npm install
 npm run dev      # http://localhost:5199
 npm run build    # static site in dist/
 ```
-Built with three.js. Models, animation and effects are generated in code; some textures are painted with an image model. Music and sound sources are listed in [docs/CREDITS.md](docs/CREDITS.md).
+Built with three.js. Models, animation and effects are generated in code; some textures are painted with an image model, and surface detail comes from CC0 material scans. Music and sound sources are listed in [docs/CREDITS.md](docs/CREDITS.md).
 
-With the dev server running: `node tools/check-mechanics.mjs` tests the combat rules, `node tools/playthrough.mjs` lets a bot play the mission, `node tools/check-world.mjs` validates the level.
+No server needed: `node tools/check-mechanics.mjs` tests the combat rules, `node tools/playthrough.mjs` lets a bot play the mission, `node tools/check-world.mjs` validates the level, `node tools/perf.mjs` profiles a fight.

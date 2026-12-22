@@ -45,12 +45,17 @@ export class Assembly {
 }
 /** Per-bone texture frames: bone axis -> texture X, continuous across joints, blended by skin weight. */
 function fibres(b) {
-  const defs = b.boneDefs, ix = Object.fromEntries(defs.map((d, i) => [d.name, i])), Q = [], O = [], ax = new V3(1, 0, 0), kid = {}; for (const d of defs) if (d.parent && !kid[d.parent]) kid[d.parent] = d;
-  defs.forEach((d, i) => { const p = d.parent ? ix[d.parent] : -1, c = d.axis ? new V3(...d.axis) : kid[d.name] ? new V3(...kid[d.name].pos).sub(new V3(...d.pos)) : null; Q[i] = c ? new Q4().setFromUnitVectors(c.normalize(), ax) : Q[p].clone(); if (p >= 0 && Q[i].dot(Q[p]) < 0) Q[i].set(-Q[i].x, -Q[i].y, -Q[i].z, -Q[i].w);
+  const g = b.geometry, r = fibreFrames(b.boneDefs, g.attributes.position.array, g.attributes.skinIndex.array, g.attributes.skinWeight.array);
+  g.setAttribute('aTexP', new THREE.BufferAttribute(r.tp, 3)); g.setAttribute('aTexQ', new THREE.BufferAttribute(r.tq, 4));
+}
+/** defs: bone list. P, si, sw: flat vertex arrays. Returns { tp, tq }. */
+export function fibreFrames(defs, P, si, sw) {
+  const ix = Object.fromEntries(defs.map((d, i) => [d.name, i])), Q = [], O = [], ax = new V3(1, 0, 0), kid = {}; for (const d of defs) if (d.parent && !kid[d.parent]) kid[d.parent] = d;
+  defs.forEach((d, i) => { const p = d.parent ? ix[d.parent] : -1, c = d.axis ? new V3(...d.axis) : kid[d.name] ? new V3(...kid[d.name].pos).sub(new V3(...d.pos)) : null; Q[i] = c && c.lengthSq() > 1e-9 ? new Q4().setFromUnitVectors(c.normalize(), ax) : p >= 0 ? Q[p].clone() : new Q4(); if (p >= 0 && Q[i].dot(Q[p]) < 0) Q[i].set(-Q[i].x, -Q[i].y, -Q[i].z, -Q[i].w);
     const at = new V3(...d.pos), to = p >= 0 ? at.clone().applyQuaternion(Q[p]).add(O[p]) : at.clone(); O[i] = to.sub(at.clone().applyQuaternion(Q[i])); });
-  const g = b.geometry, P = g.attributes.position, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array, n = P.count, tp = new Float32Array(n * 3), tq = new Float32Array(n * 4), v = new V3();
-  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!w) continue; const j = si[i * 4 + k]; v.fromBufferAttribute(P, i).applyQuaternion(Q[j]).add(O[j]); tp[i * 3] += v.x * w; tp[i * 3 + 1] += v.y * w; tp[i * 3 + 2] += v.z * w; tq[i * 4] += Q[j].x * w; tq[i * 4 + 1] += Q[j].y * w; tq[i * 4 + 2] += Q[j].z * w; tq[i * 4 + 3] += Q[j].w * w; }
-  g.setAttribute('aTexP', new THREE.BufferAttribute(tp, 3)); g.setAttribute('aTexQ', new THREE.BufferAttribute(tq, 4));
+  const n = P.length / 3, tp = new Float32Array(n * 3), tq = new Float32Array(n * 4), v = new V3();
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!w) continue; const j = si[i * 4 + k]; v.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]).applyQuaternion(Q[j]).add(O[j]); tp[i * 3] += v.x * w; tp[i * 3 + 1] += v.y * w; tp[i * 3 + 2] += v.z * w; tq[i * 4] += Q[j].x * w; tq[i * 4 + 1] += Q[j].y * w; tq[i * 4 + 2] += Q[j].z * w; tq[i * 4 + 3] += Q[j].w * w; }
+  return { tp, tq };
 }
 /** Fine-detail rigid piece (skull, jaw) sculpted at its own resolution. Returns geometry with color and aFx, ready for Assembly.part. */
 export function finePiece(cell, fn, paint, disp) {

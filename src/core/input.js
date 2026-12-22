@@ -20,7 +20,8 @@ export class Input {
   unlock() { this.enabled = false; this.down = {}; this.pressed = {}; if (document.pointerLockElement) document.exitPointerLock(); }
   look(out) { const k = 0.0021 * this.sens; out.x = this.dx * k; out.y = this.dy * k * (this.invertY ? -1 : 1); this.dx = this.dy = 0; return out; }
   poll(realNow, dt) {
-    this.now = realNow; const g = navigator.getGamepads?.()[0]; if (!g || !this.enabled) { this.pad.x = this.pad.y = 0; return; }
+    /* Buffer clock: advances at most 50 ms per frame, so a press made during a slow frame is never lost. */
+    this.now += Math.min(realNow - (this.last ?? realNow), 0.05); this.last = realNow; const g = navigator.getGamepads?.()[0]; if (!g || !this.enabled) { this.pad.x = this.pad.y = 0; return; }
     const dz = (v) => (Math.abs(v) < 0.16 ? 0 : (v - Math.sign(v) * 0.16) / 0.84); this.pad.x = dz(g.axes[0]); this.pad.y = dz(g.axes[1]);
     const rx = dz(g.axes[2]), ry = dz(g.axes[3]); this.dx += Math.sign(rx) * rx * rx * 1750 * dt; this.dy += Math.sign(ry) * ry * ry * 1150 * dt;
     const map = [[0, 'jump'], [2, 'melee'], [3, 'next'], [5, 'throw'], [6, 'block'], [7, 'fire'], [10, 'sprint'], [4, 'w3'], [11, 'melee']];

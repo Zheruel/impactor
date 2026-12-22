@@ -8,8 +8,16 @@ export class Nav {
   build(rows = 24) {
     const { w, h } = this; for (let e = Math.min(h, this.row + rows); this.row < e; this.row++) for (let i = 0; i < w; i++) { const x = this.x0 + i + 0.5, z = this.z0 + this.row + 0.5; const y = this.phys.floor(x, z, this.top, this.bottom); if (y !== null && !this.inLava(x, y, z)) this.y[i + w * this.row] = y; }
     if (this.row < h) return false;
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const o = i + w * j; if (Number.isNaN(this.y[o])) { this.wall[o] = 0; continue; } let d = 4; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const k = Math.max(Math.abs(a), Math.abs(b)); if (!k || k >= d) continue; const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= w || q >= h) { d = k; continue; } const y = this.y[p + w * q]; if (Number.isNaN(y) || Math.abs(y - this.y[o]) > 0.85 * k) d = k; } this.wall[o] = d; }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this._clear(i, j);
     return true;
+  }
+  /** Distance in cells to the nearest wall or drop, capped at 4. */
+  _clear(i, j) { const { w, h } = this, o = i + w * j; if (Number.isNaN(this.y[o])) { this.wall[o] = 0; return; } let d = 4; for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const k = Math.max(Math.abs(a), Math.abs(b)); if (!k || k >= d) continue; const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= w || q >= h) { d = k; continue; } const y = this.y[p + w * q]; if (Number.isNaN(y) || Math.abs(y - this.y[o]) > 0.85 * k) d = k; } this.wall[o] = d; }
+  /** Re-scan the cells around a point after the level changed there (a pillar fell, or came back). */
+  patch(x, z, r = 3) {
+    const { w, h } = this, i0 = Math.max(0, Math.floor(x - r) - this.x0), i1 = Math.min(w - 1, Math.floor(x + r) - this.x0), j0 = Math.max(0, Math.floor(z - r) - this.z0), j1 = Math.min(h - 1, Math.floor(z + r) - this.z0);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const px = this.x0 + i + 0.5, pz = this.z0 + j + 0.5, y = this.phys.floor(px, pz, this.top, this.bottom); this.y[i + w * j] = y !== null && !this.inLava(px, y, pz) ? y : NaN; }
+    for (let j = Math.max(0, j0 - 3); j <= Math.min(h - 1, j1 + 3); j++) for (let i = Math.max(0, i0 - 3); i <= Math.min(w - 1, i1 + 3); i++) this._clear(i, j);
   }
   /** Flood fill from the start, ignoring gates: cells that belong to the real level. */
   connect(x, z) { this.update(x, z, [], 2000); this.main = new Uint8Array(this.y.length); for (let i = 0; i < this.main.length; i++) this.main[i] = this.cost[0][i] !== 65535 ? 1 : 0; }

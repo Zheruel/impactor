@@ -1,9 +1,9 @@
 // Collision mesh: walkable floors as single sheets, props and walls as closed solids standing on them. Nothing overhangs, so a downward ray always finds the floor first.
 import * as THREE from 'three';
-import { L, craterY, cliffPath, SLUMPS, SLUMP_RUN, PERCHES, PERCH, COURT_PILLARS, COURT_WALLS, COURT_BRAZIERS, PIT_COVER, SUMMIT_PILLARS, CRATER_LOGS, polar } from './layout.js';
+import { L, craterY, cliffPath, SLUMPS, SLUMP_RUN, PERCHES, PERCH, COURT_WALLS, FEET, BASINS, BASTIONS, PILLARS, GUARDS, URNS, FALLEN, TERRACES, PIT_COVER, SUMMIT_PILLARS, CRATER_LOGS, polar, courtY } from './layout.js';
 
 class Col {
-  constructor() { this.p = []; this.i = []; }
+  constructor() { this.p = []; this.i = []; this.props = []; }
   v(x, y, z) { this.p.push(x, y, z); return this.p.length / 3 - 1; }
   /** Counter-clockwise seen from the outside. Points are [x,y,z]. */
   quad(a, b, c, d) { const k = [a, b, c, d].map((q) => this.v(...q)); this.i.push(k[0], k[1], k[2], k[0], k[2], k[3]); }
@@ -25,7 +25,7 @@ class Col {
     for (let i = 0; i < n - 1; i++) { const a = pts[i], b = pts[i + 1], c = out[i + 1], d = out[i], ya = Y(a[0], a[1]), yb = Y(b[0], b[1]);
       q([a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]); q([b[0], yb, b[1]], [a[0], ya, a[1]], [d[0], ya, d[1]], [c[0], yb, c[1]]); q([a[0], y1, a[1]], [b[0], y1, b[1]], [c[0], y1, c[1]], [d[0], y1, d[1]]); q([c[0], yb, c[1]], [d[0], ya, d[1]], [d[0], y1, d[1]], [c[0], y1, c[1]]); }
   }
-  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.i), 1)); return g; }
+  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.i), 1)); g.userData.props = this.props; return g; }
 }
 
 export function buildCollision() {
@@ -53,19 +53,7 @@ export function buildCollision() {
     let k = K.z0; for (const [, cz, hw] of [...cuts, [0, K.z1 - 0.01, 0]]) { const a = k, b = cz + hw; c.box(sd * 5.7, (a + b) / 2, 0.3, (a - b) / 2, 0, 1); k = cz - hw; }
   }
   for (const [x, z] of PERCHES) c.box(x, z, PERCH.h, PERCH.h, K.floor, PERCH.y);
-  // Courtyard.
-  const C = L.court, G = 6; c.floor(-C.terraceX, C.terraceX, C.z0, C.z1, 0);
-  for (const sd of [-1, 1]) {
-    const a = sd > 0 ? C.terraceX : -C.x, b = sd > 0 ? C.x : -C.terraceX, x = sd * C.terraceX, Y = C.terraceY;
-    c.floor(a, b, C.z0, C.ramp0, 0); c.floor(a, b, C.ramp0, C.flat0, 0, Y); c.floor(a, b, C.flat0, C.flat1, Y); c.floor(a, b, C.flat1, C.ramp1, Y, 0); c.floor(a, b, C.ramp1, C.z1, 0);
-    const e = [[x, 0, C.ramp0], [x, 0, C.ramp1], [x, Y, C.flat1], [x, Y, C.flat0]]; if (sd > 0) { c.tri(e[0], e[2], e[1]); c.tri(e[0], e[3], e[2]); } else { c.tri(e[0], e[1], e[2]); c.tri(e[0], e[2], e[3]); }
-    // South wall, side wall, north wall, passage wall.
-    c.wall([[sd * C.x, K.z1], [sd * G, K.z1], [sd * G, C.z0], [sd * C.x, C.z0], [sd * C.x, C.z1], [sd * G, C.z1], [sd * G, L.pass.z1 + 0.01]], (x, z) => (z > C.z0 + 1 ? K.floor : z < C.z1 - 1 ? L.pass.y - 0.5 : 0), W, 1.6, sd > 0);
-  }
-  for (const p of COURT_PILLARS) c.prism(p.x, p.z, p.r, 0, Math.max(p.h, 3), 8, Math.PI / 8);
-  for (const w of COURT_WALLS) c.box(w.x, w.z, w.w / 2, w.t / 2, 0, w.h, w.rot);
-  for (const [x, z] of COURT_BRAZIERS) c.prism(x, z, 0.8, 0, 2.1, 8);
-  altar(c, 0, C.altarZ);
+  arena(c, W);
   // Passage down into the pit, meeting its rim along the arc.
   const P = L.pit, pz = P.z, arc = (x, r) => Math.sqrt(r * r - x * x);
   c.floor(-6, 6, L.pass.z0, L.pass.z1, 0, L.pass.y);
@@ -97,9 +85,26 @@ export function buildCollision() {
   for (const p of SUMMIT_PILLARS) c.prism(p.x, p.z, p.r, M.y, M.y + p.h, 8, Math.PI / 8);
   return c.geometry();
 }
-/** Stepped octagonal altar: walkable frustum plus a solid block. */
-function altar(c, x, z) {
-  const n = 8, ph = Math.PI / 8, P = (r, y, i) => [x + Math.sin(ph + (i / n) * Math.PI * 2) * r, y, z + Math.cos(ph + (i / n) * Math.PI * 2) * r];
-  for (let i = 0; i < n; i++) { c.quad(P(5.4, 0, i), P(5.4, 0, i + 1), P(3.1, 1.05, i + 1), P(3.1, 1.05, i)); c.tri(P(3.1, 1.05, i), P(3.1, 1.05, i + 1), [x, 1.05, z]); }
-  c.box(x, z, 1.5, 0.85, 1.05, 2.3);
+/** The arena: bowl and ring built once for the south-east quarter and mirrored, then the side strips with their terraces. Breakable props come last; their vertex ranges go to geometry.userData.props. */
+function arena(c, W) {
+  const C = L.court, B = C.bowl, K = L.canal, r = B.r, y = B.y, w = B.rw, i = r - B.rl, e = r * (Math.SQRT2 - 1), m = r * Math.SQRT2 - i, t = C.tx, ft = t - C.sl, h = C.half, k = C.cut, Y = C.ty, z2 = h - k;
+  const quarter = (sx, sz) => { const put = (...P) => { const q = P.map(([a, b, d]) => [a * sx, b, C.c + d * sz]); if (sx * sz < 0) q.reverse(); for (let n = 1; n < q.length - 1; n++) c.tri(q[0], q[n], q[n + 1]); }; return { put, flat: (fy, ...P) => put(...P.map(([a, d]) => [a, fy, d])) }; };
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const { put, flat } = quarter(sx, sz);
+    flat(y, [0, i], [i, i], [i, 0], [0, 0]); flat(y, [w, r], [e, r], [m, i], [w, i]); flat(y, [i, i], [m, i], [r, e], [r, w], [i, w]);
+    put([0, 0, r], [w, 0, r], [w, y, i], [0, y, i]); put([i, y, w], [r, 0, w], [r, 0, 0], [i, y, 0]); put([w, y, r], [w, y, i], [w, 0, r]); put([i, y, w], [r, y, w], [r, 0, w]);
+    put([e, y, r], [w, y, r], [w, 0, r], [e, 0, r]); put([r, y, e], [e, y, r], [e, 0, r], [r, 0, e]); put([r, y, w], [r, y, e], [r, 0, e], [r, 0, w]);
+    flat(0, [0, z2], [t, z2], [t, r], [0, r]); flat(0, [0, h], [h - k, h], [h, h - k], [0, h - k]); flat(0, [e, r], [t, r], [t, e], [r, e]); flat(0, [r, e], [t, e], [t, w], [r, w]); flat(0, [r, w], [ft, w], [ft, 0], [r, 0]);
+    if (TERRACES[sx < 0 ? 0 : 1].stair) { put([ft, 0, w], [t, Y, w], [t, Y, 0], [ft, 0, 0]); put([ft, 0, w], [t, 0, w], [t, Y, w]); } else flat(0, [ft, w], [t, w], [t, 0], [ft, 0]);
+  }
+  for (const { s, a, b, stair } of TERRACES) {
+    const { put, flat } = quarter(s, 1), a2 = a - C.tr, b2 = b + C.tr; flat(Y, [t, b], [h, b], [h, a], [t, a]); put([t, 0, b2], [h, 0, b2], [h, Y, b], [t, Y, b]); put([t, Y, a], [h, Y, a], [h, 0, a2], [t, 0, a2]); if (b2 < z2 - 0.01) flat(0, [t, z2], [h, z2], [h, b2], [t, b2]); if (a2 > 0.01 - z2) flat(0, [t, a2], [h, a2], [h, -z2], [t, -z2]);
+    for (const [p, q] of stair ? [[C.sw, b], [a, -C.sw]] : [[a, b]]) put([t, 0, p], [t, 0, q], [t, Y, q], [t, Y, p]); put([t, 0, b], [t, 0, b2], [t, Y, b]); put([t, 0, a2], [t, 0, a], [t, Y, a]);
+  }
+  for (const s of [-1, 1]) c.wall([[s * 25, K.z1], [s * 6, K.z1], [s * 6, C.z0], [s * (h - k), C.z0], [s * h, C.z0 - k], [s * h, C.z1 + k], [s * (h - k), C.z1], [s * 6, C.z1], [s * 6, L.pass.z1 + 0.01]], (x, z) => (z > C.z0 + 1 ? K.floor : z < C.z1 - 1 ? L.pass.y - 0.5 : 0), W, 1.6, s > 0);
+  for (const q of FEET) { c.box(q.x, C.c + q.z, q.hx, q.hz, 0, q.y); c.box(q.x, C.c + q.z - 3.6, q.hx - 0.9, q.hz - 3.6, 0, W); }
+  for (const q of [...BASINS, ...BASTIONS]) c.box(q.x, C.c + q.z, q.hx, q.hz, 0, q.y);
+  for (const q of [...COURT_WALLS, FALLEN]) c.box(q.x, C.c + q.z, q.w / 2, q.t / 2, courtY(q.x, q.z), courtY(q.x, q.z) + q.h, q.rot);
+  for (const q of PILLARS) c.box(q.x, C.c + q.z, 1.5, 1.5, 0, 0.35);
+  for (const q of [...PILLARS, ...GUARDS, ...URNS]) { const a = c.p.length / 3, fy = courtY(q.x, q.z); c.prism(q.x, C.c + q.z, q.r, fy, fy + q.h, 8, Math.PI / 8); c.props.push([a, c.p.length / 3 - a]); }
 }

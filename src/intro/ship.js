@@ -1,10 +1,10 @@
 // OSSUARY: a drop-ship hollowed out of a meteor. Rib bulkheads, a forge channel, the pool where TETHYS speaks, a rack of ribs, stone shutters and a toothed hatch.
 // The nave runs along -Z. Floor at y = 0. The viewport is at z = -17 and the eclipse stands dead ahead of it.
 import * as THREE from 'three';
-import { painted, glowMat, G, PAL, SUN_DIR } from '../render/materials.js';
+import { painted, glowMat, G, SUN_DIR } from '../render/materials.js';
 import { horn, plate, place, merge, mirrorX, shard } from '../sculpt/parts.js';
 import { Sculpt } from '../sculpt/sdf.js';
-import { lavaMat, paintGeo, mixHex, lathe } from '../weapons/mats.js';
+import { lavaMat, paintGeo, mixHex } from '../weapons/mats.js';
 import { shell } from '../weapons/shield.js';
 import { rng, fbm3, noise3, ridge3, clamp, smoothstep, TAU } from '../core/util.js';
 import { NOISE } from './glsl.js';
@@ -91,18 +91,18 @@ export function createShip(fossilTex) {
     const ringG = []; for (let i = 0; i < 28; i++) { const a = (i / 28) * TAU; ringG.push(place(shard([0.3, 0.26, 0.36], { seed: i + 300, detail: 1, rough: 0.13 }), [Math.cos(a) * 2.62, 0, Math.sin(a) * 2.62], [0, -a, 0])); } ringG.length = 0; add(kerb(2.36, 3.12, 0.2, 7), M.floor, hatch); const sh = add(new THREE.CylinderGeometry(2.48, 2.7, 2.2, 28, 1, true).translate(0, -1.15, 0), M.iron, hatch); sh.material = M.rock; }
 
   // light: forge, eclipse through the viewport, moon-pale pool
-  const L = { hemi: new THREE.HemisphereLight(0x3c3a48, 0x24130e, 0.5), sun: new THREE.DirectionalLight(0xff9a50, 0), pool: new THREE.PointLight(0x9fb0ff, 0, 7, 1.6), below: new THREE.PointLight(0xffa870, 0, 14, 1.3), f: [6.5, 0, -6.5, -13].map((z) => { const p = new THREE.PointLight(0xffa468, 0, 13, 1.75); p.position.set(-3.1, 0.9, z); return p; }) };
-  L.pool.position.set(POOL.x, 0.5, POOL.z); L.below.position.set(HATCH.x, -1.2, HATCH.z); L.sun.position.copy(SUN_DIR).multiplyScalar(30).add(new THREE.Vector3(0, 0, -10)); L.sun.target.position.set(0, 0, -10); L.sun.castShadow = true; L.sun.shadow.mapSize.set(1536, 1536); { const c = L.sun.shadow.camera; c.left = -6; c.right = 6; c.top = 10; c.bottom = -10; c.near = 4; c.far = 62; } L.sun.shadow.bias = -0.0008; L.sun.shadow.normalBias = 0.04; root.add(L.hemi, L.sun, L.sun.target, L.pool, L.below, ...L.f);
+  const L = { hemi: new THREE.HemisphereLight(0x3c3a48, 0x24130e, 0.5), sun: new THREE.DirectionalLight(0xff9a50, 0), pool: new THREE.PointLight(0x9fb0ff, 0, 7, 1.6), below: new THREE.PointLight(0xffa870, 0, 14, 1.3), key: new THREE.PointLight(0xa9b6e6, 0, 16, 1.5), back: new THREE.PointLight(0xa9b6e6, 0, 16, 1.5), f: [6.5, 0, -6.5, -13].map((z) => { const p = new THREE.PointLight(0xffb27c, 0, 12, 1.85); p.position.set(-3.1, 0.9, z); return p; }) };
+  L.pool.position.set(POOL.x, 0.5, POOL.z); L.below.position.set(HATCH.x, -1.2, HATCH.z); L.sun.position.copy(SUN_DIR).multiplyScalar(30).add(new THREE.Vector3(0, 0, -10)); L.sun.target.position.set(0, 0, -10); L.sun.castShadow = true; L.sun.shadow.mapSize.set(1536, 1536); { const c = L.sun.shadow.camera; c.left = -6; c.right = 6; c.top = 10; c.bottom = -10; c.near = 4; c.far = 62; } L.sun.shadow.bias = -0.0008; L.sun.shadow.normalBias = 0.04; root.add(L.hemi, L.sun, L.sun.target, L.pool, L.below, L.key, L.back, ...L.f);
   // embers rising from the channel, dust in the light
   const EN = 150, eg = new THREE.InstancedBufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); eg.setIndex([0, 1, 2, 0, 2, 3]); { const a = new Float32Array(EN * 4), b = new Float32Array(EN * 2); for (let i = 0; i < EN; i++) { const dust = i % 3 === 0; a.set([dust ? r.range(-3, 3.5) : r.range(-3.9, -2.7), dust ? r.range(0.4, 5) : 0, r.range(-15, 10), r()], i * 4); b.set([dust ? 0 : 1, r.range(0.4, 1)], i * 2); } eg.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); eg.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 2)); eg.instanceCount = EN; }
   const eu = { uTime: G.uTime, uF: { value: 1 }, uD: { value: 0 } }, embers = new THREE.Mesh(eg, new THREE.ShaderMaterial({ uniforms: eu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute vec4 iA; attribute vec2 iB; uniform float uTime,uF,uD; varying vec2 vQ; varying vec3 vC; void main(){ vQ=position.xy; float t=fract(uTime*(iB.x>.5?.16:.02)*iB.y+iA.w); vec3 p=iA.xyz; if(iB.x>.5){ p.y+=t*t*5.5; p.x+=sin(t*7.+iA.w*40.)*.5*t+t*1.1; p.z+=cos(t*5.+iA.w*20.)*.4*t; vC=vec3(1.,.32+.3*(1.-t),.06)*6.*(1.-t)*uF*smoothstep(0.,.05,t); } else { p+=vec3(sin(uTime*.2+iA.w*30.),sin(uTime*.13+iA.w*70.),cos(uTime*.17+iA.w*50.))*.4; vC=vec3(1.,.6,.34)*.35*uD; } vec4 mv=viewMatrix*modelMatrix*vec4(p,1.); mv.xy+=position.xy*(iB.x>.5?.012:.011)*iB.y; gl_Position=projectionMatrix*mv; }`, fragmentShader: 'varying vec2 vQ; varying vec3 vC; void main(){ float a=smoothstep(1.,.2,length(vQ)); gl_FragColor=vec4(vC*a,1.); }' })); embers.frustumCulled = false; root.add(embers);
 
-  const S = { forge: 1, open: 0, hatch: 0, voice: 0, base: 0.15, sun: 1, below: 0 };
+  const S = { lamps: [1, 1, 1, 1], key: 0, back: 0, forge: 1, open: 0, hatch: 0, voice: 0, base: 0.15, sun: 1, below: 0 };
   return { root, L, M, S, rack, water, hatch,
     /** Push S into lights and moving parts. phase: ripple clock. */
     update(time, phase) {
       const fl = (i) => 0.82 + 0.18 * Math.sin(time * 9.1 + i * 2.4) * Math.sin(time * 5.3 + i) + 0.08 * Math.sin(time * 23 + i * 7);
-      L.f.forEach((p, i) => (p.intensity = 19 * S.forge * fl(i))); M.lava.uniforms.uHeat.value = 0.08 + 0.42 * S.forge; L.hemi.intensity = 0.1 + 0.45 * S.forge; eu.uF.value = S.forge; eu.uD.value = S.open; pu.uFire.value = S.forge; pu.uSky.value = S.open; pu.uV.value = S.voice; pu.uP.value = phase; pu.uBase.value = S.base; L.pool.intensity = 0.6 * S.base + 7 * S.voice; L.sun.intensity = 5.5 * S.open * S.sun; L.below.intensity = 16 * S.below;
+      L.f.forEach((p, i) => (p.intensity = 19 * S.forge * S.lamps[i] * fl(i))); M.lava.uniforms.uHeat.value = 0.08 + 0.42 * S.forge; L.hemi.intensity = 0.1 + 0.45 * S.forge; eu.uF.value = S.forge; eu.uD.value = S.open; pu.uFire.value = S.forge; pu.uSky.value = S.open; pu.uV.value = S.voice; pu.uP.value = phase; pu.uBase.value = S.base; L.pool.intensity = 0.6 * S.base + 7 * S.voice; L.sun.intensity = 5.5 * S.open * S.sun; L.below.intensity = 16 * S.below; L.key.intensity = S.key; L.back.intensity = S.back;
       shutters[0].position.x = 2.95 * S.open; shutters[1].position.x = -2.95 * S.open; const j = S.open > 0.001 && S.open < 0.995 ? Math.sin(time * 61) * 0.008 : 0; shutters[0].position.y = j; shutters[1].position.y = -j;
       teeth.forEach((t, i) => { const k = clamp(S.hatch * 1.35 - (i % 2) * 0.35); const s = k * k * (3 - 2 * k); t.rotation.x = -1.5 * s; t.position.y = -0.1 * s; });
     },

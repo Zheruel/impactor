@@ -1,6 +1,6 @@
 // node src/intro/check.mjs perf|play|leak [size]   Frame cost per beat, a real-time run from start to onDone, or a GPU leak test.
-import { chromium } from 'playwright-core'; const [, , mode = 'perf', size = '1440x900', extra = ''] = process.argv, [width, height] = size.split('x').map(Number);
+import { chromium } from 'playwright-core'; import { base } from '../../tools/serve.mjs'; const [, , mode = 'perf', size = '1440x900', extra = ''] = process.argv, [width, height] = size.split('x').map(Number);
 const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] }), p = await b.newPage({ viewport: { width, height } }), logs = []; p.on('console', (m) => logs.push(m.text())); p.on('pageerror', (e) => logs.push(String(e.stack)));
-await p.goto(`http://localhost:5199/intro-test.html?${mode}&pr=1.5${extra}`); await p.waitForFunction('window.READY === true', null, { timeout: 55000 });
+await p.goto(`${await base()}/intro-test.html?${mode}&pr=1.5${extra}`); await p.waitForFunction('window.READY === true', null, { timeout: 55000 });
 if (mode === 'play') { await p.waitForFunction('window.DONE', null, { timeout: 100000 }).catch(() => logs.push('never finished')); console.log(await p.evaluate(`(() => { const f = FT.slice(5).sort((a, b) => a - b); return 'frames ' + f.length + ' median ' + f[f.length >> 1].toFixed(1) + ' p99 ' + f[(f.length * .99) | 0].toFixed(1) + ' max ' + f[f.length - 1].toFixed(1) + ' over25ms ' + f.filter((x) => x > 25).length + '\\nat ' + (window.SLOW || []).join(' '); })()`)); }
-console.log(logs.filter((l) => !l.includes('vite')).join('\n')); await b.close();
+console.log(logs.filter((l) => !l.includes('vite')).join('\n')); await b.close(); process.exit(0);

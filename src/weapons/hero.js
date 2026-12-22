@@ -13,7 +13,7 @@ const col = (h) => new THREE.Color(h);
 /** Point at t along a-b plus an offset in the limb frame: side (away from the body) and front (+Z). */
 const at = (x, a, b, t, side = 0, front = 0) => { const d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d); return [x * (a[0] + d[0] * t - (d[1] / l) * side), a[1] + d[1] * t + (d[0] / l) * side, a[2] + (b[2] - a[2]) * t + front]; };
 
-const armorPaint = (i, c) => { const n = fbm3(i.x * 6, i.y * 6, i.z * 6, 3), v = noise3(i.y * 26 + i.x * 5 + n * 3, 1.7, i.z * 3) * 0.5 + 0.5; mixHex(c, 0x2a2224, 0x94785c, v * 0.7 + n * 0.8 + 0.12); if (v > 0.78) c.lerp(col(C.bone), 0.5); if (i.ao < 0.7) c.multiplyScalar(0.55); return c; };
+const armorPaint = (i, c) => { const n = fbm3(i.x * 6, i.y * 6, i.z * 6, 3), v = noise3(i.y * 26 + i.x * 5 + n * 3, 1.7, i.z * 3) * 0.5 + 0.5; mixHex(c, 0x121114, 0x57524a, v * 0.7 + n * 0.8 + 0.08); if (v > 0.82) c.lerp(col(C.bone), 0.4); if (i.ao < 0.7) c.multiplyScalar(0.55); return c; };
 const bonePaint = (i, c) => { const n = fbm3(i.x * 9, i.y * 9, i.z * 9, 3); mixHex(c, C.boneDark, C.bone, 0.75 + n); if (i.ao < 0.75) c.lerp(col(C.boneBurnt), (0.75 - i.ao) * 2.4); return c; };
 const toothP = (x, y, z, nx, ny, nz, c) => mixHex(c, 0x9a6a3c, C.tooth, 0.7 + noise3(x * 30, y * 30, z * 30) * 0.5);
 const hornP = (y0, y1) => (x, y, z, nx, ny, nz, c) => mixHex(c, 0x16100f, C.boneDark, 0.85 - (Math.hypot(x, y - 2.2) - 0.1) * 1.4 + noise3(x * 30, y * 30, z * 30) * 0.3);
@@ -24,7 +24,8 @@ function build() {
   if (cache) return cache; const r = rng(17);
   const bones = [{ name: 'pelvis', pos: [0, 1.2, 0] }, { name: 'spine', parent: 'pelvis', pos: [0, 1.4, 0] }, { name: 'chest', parent: 'spine', pos: [0, 1.62, -0.02] }, { name: 'head', parent: 'chest', pos: [0, 2.1, 0.0] }];
   for (const [n, x] of [['L', 1], ['R', -1]]) { const m = (p) => [p[0] * x, p[1], p[2]]; bones.push({ name: `sh${n}`, parent: 'chest', pos: m(S) }, { name: `el${n}`, parent: `sh${n}`, pos: m(E) }, { name: `hand${n}`, parent: `el${n}`, pos: m(W) }, { name: `hip${n}`, parent: 'pelvis', pos: m(HIP) }, { name: `knee${n}`, parent: `hip${n}`, pos: m(KNEE) }, { name: `foot${n}`, parent: `knee${n}`, pos: m(ANK) }); }
-  const s = new Sculpt({ bones, cell: 0.034, blend: 0.05 }), H = { k: 0.05, tag: 'hide' }, k3 = { k: 0.028 };
+  const s = new Sculpt({ bones, cell: 0.029, blend: 0.05 }), H = { k: 0.04, tag: 'hide' }, k3 = { k: 0.016 };
+  { const limb = s.limb.bind(s), ell = s.ellipsoid.bind(s), K = (b) => (/^(sh|el)[LR]$/.test(b) ? 1.2 : /^knee[LR]$/.test(b) ? 1.06 : 1); s.limb = (b, a, c, ra, rb, o) => limb(b, a, c, ra * K(b), rb * K(b), o); s.ellipsoid = (b, c, r, o) => ell(b, c, /^sh/.test(b) ? r.map((v) => v * 1.12) : r, o); } // a giant: every limb a size up
   s.ellipsoid('pelvis', [0, 1.2, -0.01], [0.21, 0.14, 0.16], { k: 0.08, tag: 'hide' }).ellipsoid('spine', [0, 1.4, -0.03], [0.21, 0.17, 0.12], { k: 0.06 }).ellipsoid('chest', [0, 1.68, -0.02], [0.33, 0.29, 0.22], { k: 0.08 }).limb('chest', [0, 1.94, -0.04], [0, 2.12, 0.0], 0.13, 0.11, { k: 0.05 });
   s.sym((x, n) => {
     const A = (a, b, t, sd, f) => at(x, a, b, t, sd, f), sh = `sh${n}`, el = `el${n}`;
@@ -92,7 +93,7 @@ function build() {
   // ---- spine ridge
   ar('chest', paintGeo(merge([0, 1, 2, 3, 4, 5].map((i) => { const y = 1.95 - i * 0.085; return horn([[0, y, -0.23 + i * 0.016], [0, y + 0.05, -0.33 + i * 0.016], [0, y + 0.13, -0.4 + i * 0.026]], [0.045, 0.032, 0.002], { sides: 6, segs: 6, flat: 0.6 }); })), P.bone(12)), 'bone');
 
-  const paint = (i, c) => { const n = fbm3(i.x * 5, i.y * 5, i.z * 5, 4); if (i.tag === 'hide') return mixHex(c, 0x150e0e, 0x4a322a, 0.4 + n + (i.ao - 0.8)); const f = ridge3(i.x * 14, i.y * 5, i.z * 14, 3); mixHex(c, 0x5e5054, 0xb0a4a0, 0.52 + n * 0.8 + (f - 0.6) * 0.6); c.lerp(col(0x2e1a1c), smoothstep(0.95, 0.6, i.ao) * 0.85); return c; };
+  const paint = (i, c) => { const n = fbm3(i.x * 5, i.y * 5, i.z * 5, 4); if (i.tag === 'hide') return mixHex(c, 0x0d0a0a, 0x3a2c25, 0.35 + n + (i.ao - 0.8) + (ridge3(i.x * 9, i.y * 22, i.z * 9, 2) - 0.6) * 0.9); const f = ridge3(i.x * 14, i.y * 5, i.z * 14, 3); mixHex(c, 0x35322f, 0xa5a199, 0.48 + n * 0.8 + (f - 0.6) * 1.2); c.lerp(col(0x100c0b), smoothstep(0.95, 0.6, i.ao) * 0.85); return c; };
   // skull heap for the title pose
   const sk = sdf(0.056, (q) => { q.ellipsoid('root', [0, 0.16, -0.08], [0.15, 0.14, 0.18], { k: 0.05 }).limb('root', [0, 0.14, 0.05], [0, 0.09, 0.36], 0.105, 0.06, { k: 0.05 }); q.sym((x) => q.limb('root', [x * 0.12, 0.2, 0.02], [x * 0.08, 0.17, 0.2], 0.035, 0.03, { k: 0.02 }).ellipsoid('root', [x * 0.125, 0.14, 0.05], [0.05, 0.05, 0.055], { carve: true, k: 0.01 }).ellipsoid('root', [x * 0.085, 0.11, 0.2], [0.04, 0.028, 0.055], { carve: true, k: 0.01 }).limb('root', [x * 0.1, 0.24, -0.08], [x * 0.18, 0.36, -0.22], 0.035, 0.006, { k: 0.02 })); }, bonePaint);
   { const a = sk.attributes.color.array; for (let i = 0; i < a.length; i += 3) { a[i] *= 0.34; a[i + 1] *= 0.27; a[i + 2] *= 0.24; } } // charred, so the hero stays the brightest thing on the heap
@@ -105,13 +106,13 @@ const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3
 /** Heap top is this far above the ground in the title pose. */
 const HEAP = 0.62;
 const POSES = { // hands and feet are targets in model space, hero-left = +X
-  title: { y: HEAP, pel: [0.02, -0.075, 0, 0, 0.1, 0.035], spine: [0.04, 0.05, -0.03], chest: [-0.05, 0.06, -0.05], head: [0.06, -0.16, 0.03], hL: [0.66, 1.17, 0.2], pL: [0.8, 0.0, -0.9], hR: [-0.66, 1.6, 0.36], pR: [-0.8, -0.55, -0.25], fL: [0.31, -0.02, 0.16, 0.35], fR: [-0.27, 0.05, -0.1, -0.45] },
-  victory: { y: 0, pel: [0, -0.06, 0, -0.04, 0, 0], spine: [-0.1, 0, 0], chest: [-0.16, 0, 0.04], head: [-0.2, 0.1, 0], hL: [0.74, 1.2, 0.26], pL: [0.8, 0.0, -0.9], hR: [-0.62, 2.62, 0.12], pR: [-1, 0.1, -0.2], fL: [0.33, 0, 0.08, 0.4], fR: [-0.31, 0, -0.08, -0.4] },
+  title: { y: HEAP, pel: [0.02, -0.075, 0, 0, 0.1, 0.035], spine: [0.04, 0.05, -0.03], chest: [-0.05, 0.06, -0.05], head: [0.06, -0.16, 0.03], hL: [0.8, 1.2, 0.12], pL: [0.8, 0.0, -0.9], hR: [-0.66, 1.6, 0.36], pR: [-0.8, -0.55, -0.25], fL: [0.31, -0.02, 0.16, 0.35], fR: [-0.27, 0.05, -0.1, -0.45] },
+  victory: { y: 0, pel: [0, -0.06, 0, -0.04, 0, 0], spine: [-0.03, 0, 0], chest: [-0.05, 0, 0.05], head: [0.14, 0.1, 0], hL: [0.74, 1.2, 0.26], pL: [0.8, 0.0, -0.9], hR: [-0.74, 2.5, 0.14], pR: [-1, 0.1, -0.2], fL: [0.33, 0, 0.08, 0.4], fR: [-0.31, 0, -0.08, -0.4] },
 };
 export function createHero() {
-  const g = build(), M = mats('world'), eye = M.eye, r = g.body.instantiate({ skin: M.skin, armor: M.armor, bone: M.bone, scar: M.scar, eye, leather: M.leather }); const B = r.bones, root = group(), man = group(root); man.add(r.root); r.mesh.frustumCulled = false;
-  const shield = createShield('world'), gun = createJawbreaker('world'), sG = group(B.elL), gG = group(B.handR); sG.add(shield.root); gG.add(gun.root); gun.root.traverse((o) => { o.castShadow = true; });
-  const heap = group(root); { const q = rng(23), rock = mesh(g.rock, M.fossil, heap); rock.scale.set(1.15, 0.62, 0.95); rock.position.set(0, -0.1, 0); const n = 22, im = new THREE.InstancedMesh(g.skull, M.bone, n), m = new THREE.Matrix4(), e = new THREE.Euler(), p = new THREE.Vector3(), qq = new THREE.Quaternion(), s = new THREE.Vector3(); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; for (let i = 0; i < n; i++) { const f = i / n, a = i * 2.399 + 0.6, R = 0.3 + 1.05 * Math.sqrt(f), k = 0.75 + q() * 0.7; p.set(Math.sin(a) * R * 1.1, Math.max(-0.02, 0.47 - f * 0.62 + q() * 0.05), Math.cos(a) * R); s.setScalar(k); m.compose(p, qq.setFromEuler(e.set(0.35 * f + q.range(-0.35, 0.25), a + q.range(-0.7, 0.7), q.range(-0.5, 0.5))), s); im.setMatrixAt(i, m); } heap.add(im); }
+  const g = build(), M = mats('hero'), MW = mats('world'), eye = M.eye, r = g.body.instantiate({ skin: M.skin, armor: M.armor, bone: M.bone, scar: M.scar, eye, leather: M.leather }); const B = r.bones, root = group(), man = group(root); man.scale.setScalar(1.14); man.add(r.root); r.mesh.frustumCulled = false;
+  const shield = createShield('hero'), gun = createJawbreaker('hero'), sG = group(B.elL), gG = group(B.handR); sG.add(shield.root); gG.add(gun.root); gun.root.traverse((o) => { o.castShadow = true; });
+  const heap = group(root); { const q = rng(23), rock = mesh(g.rock, MW.fossil, heap); rock.scale.set(1.15, 0.62, 0.95); rock.position.set(0, -0.1, 0); const n = 22, im = new THREE.InstancedMesh(g.skull, MW.bone, n), m = new THREE.Matrix4(), e = new THREE.Euler(), p = new THREE.Vector3(), qq = new THREE.Quaternion(), s = new THREE.Vector3(); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; for (let i = 0; i < n; i++) { const f = i / n, a = i * 2.399 + 0.6, R = 0.3 + 1.05 * Math.sqrt(f), k = 0.75 + q() * 0.7; p.set(Math.sin(a) * R * 1.1, Math.max(-0.02, 0.47 - f * 0.62 + q() * 0.05), Math.cos(a) * R); s.setScalar(k); m.compose(p, qq.setFromEuler(e.set(0.35 * f + q.range(-0.35, 0.25), a + q.range(-0.7, 0.7), q.range(-0.5, 0.5))), s); im.setMatrixAt(i, m); } heap.add(im); }
   // two-bone limb solver in the space of the parent of the skeleton
   const rest = {}; for (const [n, x] of [['L', 1], ['R', -1]]) { const f = (a, b, c, pole) => { const u = new THREE.Vector3((b[0] - a[0]) * x, b[1] - a[1], b[2] - a[2]), v = new THREE.Vector3((c[0] - b[0]) * x, c[1] - b[1], c[2] - b[2]); return { lu: u.length(), lv: v.length(), qu: basis(u, pole).clone(), qv: basis(v, pole).clone() }; }; rest[`sh${n}`] = f(S, E, W, new THREE.Vector3(0, 0, -1)); rest[`hip${n}`] = f(HIP, KNEE, ANK, new THREE.Vector3(0, 0, 1)); }
   function basis(dir, pole) { vC.copy(dir).normalize(); vD.copy(pole).addScaledVector(vC, -pole.dot(vC)).normalize(); vN.crossVectors(vC, vD); return qB.setFromRotationMatrix(m2.makeBasis(vN, vC, vD)); }
@@ -129,10 +130,10 @@ export function createHero() {
       shield.st.target = 1.6; shield.st.heat = 1 + 0.12 * Math.sin(time * 1.9); shield.update(dt); gun.st.heat = Math.max(gun.st.heat, 0.55); gun.update(dt); man.updateMatrixWorld(true);
     } };
   function mount(pose) { // shield on the outside of the left forearm, gun in the right fist
-    sG.scale.setScalar(1.18); face.setFromUnitVectors(new THREE.Vector3(0, 0, 1), pose === 'title' ? new THREE.Vector3(0.2, 0.12, 0.97).normalize() : new THREE.Vector3(0.35, 0.1, 0.93).normalize());
+    sG.scale.setScalar(1.18); face.setFromUnitVectors(new THREE.Vector3(0, 0, 1), pose === 'title' ? new THREE.Vector3(0.12, 0.1, 0.98).normalize() : new THREE.Vector3(0.35, 0.1, 0.93).normalize());
     // hand orientation (world) and the gun inside it. The fist closes around the grip, muzzle up and back over the shoulder
     if (pose === 'title') hq.setFromEuler(eA.set(-0.5, 0.5, -0.9)); else hq.setFromEuler(eA.set(0, 0, 2.9)); const palm = new THREE.Vector3(-(W[0] + 0.03) + W[0], -0.085, 0.01); gG.position.copy(palm);
-    const gw = pose === 'title' ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(-0.12, 0.84, -0.52), new THREE.Vector3(-0.86, -0.1, 0.5))) : new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(-0.25, 1, 0.1), new THREE.Vector3(-1, -0.2, 0.2)));
+    const gw = pose === 'title' ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(-0.12, 0.84, -0.52), new THREE.Vector3(-0.86, -0.1, 0.5))) : new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(), new THREE.Vector3(-0.5, 0.9, 0.1), new THREE.Vector3(-1, -0.2, 0.2)));
     gG.quaternion.copy(hq).invert().multiply(gw); gun.root.position.set(0, 0.05, -0.01); gG.scale.setScalar(1.25); }
   api.update(0, { time: 0 }); return api;
 }

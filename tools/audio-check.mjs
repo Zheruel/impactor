@@ -1,6 +1,7 @@
 // Measures the audio without ears: checks the files and credits, renders effects, voice and music offline through the real mixer, then runs the live module.
 //   node tools/audio-check.mjs [--only files|sfx|music|voice|live|custom] [--name parry,shotgun] [--wav] [--no-png]
 // Needs no dev server: requests are answered from disk by the browser driver.
+import { base } from './serve.mjs';
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync, readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -20,7 +21,7 @@ async function open(label, own = {}) {
     return r.fulfill({ contentType: type, body });
   });
   const p = await c.newPage(); p.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`[${label}] ${m.text()}`); }); p.on('pageerror', (e) => problems.push(`[${label}] ${e.stack || e}`));
-  await p.goto('http://localhost:5199/__audio.html'); await p.evaluate(kit); return p;
+  await p.goto(await base() + '/__audio.html'); await p.evaluate(kit); return p;
 }
 
 // ---------------------------------------------------------------- runs inside the page

@@ -4,7 +4,7 @@ import { Sculpt } from '../../sculpt/sdf.js';
 import { horn, shard, plate, place, merge, tint } from '../../sculpt/parts.js';
 import { painted, clonePainted } from '../../render/materials.js';
 import { clamp, lerp, smoothstep, keys, damp, fbm3, ridge3, rng } from '../../core/util.js';
-import { fuse, skull, chain, turned, weather, boneHorn, meat, molten, vglow, hdr, flameGeo, flameMat, setFire, tame, Pose, Spring, Leg, Gait } from './shared-big.js';
+import { gored, woundRig, fuse, skull, chain, turned, weather, boneHorn, meat, molten, vglow, hdr, flameGeo, flameMat, setFire, tame, Pose, Spring, Leg, Gait } from './shared-big.js';
 
 const TAILN = ['tail1', 'tail2', 'tail3', 'tail4', 'tail5', 'tail6'], JP = [0, 6.2, 4.62], OPEN = 0.5; // the jaw is sculpted open by OPEN radians
 const DEFS = [
@@ -193,7 +193,7 @@ function banners() {
 
 let mm = null;
 const masters = () => mm || (mm = {
-  skin: tame(molten({ tex: 'scales', scale: 0.62, rough: 0.6, bump: 0.8, rim: 0.8, contrast: 1.2, crackScale: 0.2, crack: 0.42, hot: 0.8 }), 0.12, 0.02), bone: tame(molten({ tex: 'bone', scale: 0.7, rough: 0.58, rim: 0.8, bump: 1.5, contrast: 1.4, color: 0xb8a08c }), 0.2, 0.02), teeth: tame(molten({ tex: 'bone', scale: 0.9, rough: 0.35, rim: 0.7, tele: 3.0 }), 0.2, 0.02),
+  skin: gored(tame(molten({ tex: 'scales', scale: 0.62, rough: 0.6, bump: 0.8, rim: 0.8, contrast: 1.2, crackScale: 0.2, crack: 0.42, hot: 0.8 }), 0.12, 0.02)), bone: gored(tame(molten({ tex: 'bone', scale: 0.7, rough: 0.58, rim: 0.8, bump: 1.5, contrast: 1.4, color: 0xb8a08c }), 0.2, 0.02)), teeth: tame(molten({ tex: 'bone', scale: 0.9, rough: 0.35, rim: 0.7, tele: 3.0 }), 0.2, 0.02),
   iron: tame(painted({ tex: 'metal', space: 'object', scale: 0.55, rough: 0.5, metal: 0.4, bump: 1.2, rim: 1.0 }), 0.2, 0.04), cloth: tame(painted({ tex: 'bark', space: 'object', scale: 0.7, rough: 0.95, bump: 0.6, rim: 0.5, opts: { side: THREE.DoubleSide } }), 0.2, 0.02),
 });
 const NAMES = ('x y z yaw pitch roll spP spY spR nP nY nR hP hY hR jaw flx fly flz flp frx fry frz frp armP armS armC alP caE rcL rcR throat hot fire mouthF boreL boreR beat dead shake stoke ' + [1, 2, 3, 4, 5, 6].map((i) => `ty${i} tp${i}`).join(' ')).split(' ');
@@ -275,6 +275,7 @@ export function createRex() {
     spine = damp(spine, L.spine, 2.5, dt); setFire(fm, clamp(0.85 + 0.15 * phase + o[C.fire] * 0.4, 0, 1.6) * fade * (1 - o[C.dead] * 0.3), clamp(spine * (1 + o[C.fire] * 0.45) + Math.max(0, o[C.fire] - 0.3) * 0.7, 0, 1.6) * fade, clamp(o[C.mouthF] + (phase - 1) * 0.16 * open * live, 0, 1.6) * fade * (1 - tele), tele * fade, clamp(Math.max(o[C.boreL], o[C.boreR]) * 0.6, 0, 1.5) * fade, clamp(o[C.stoke], 0, 1.4) * fade); extras[0].visible = fade > 0.02 && dis < 0.6; fm.uniforms.uLean.value.set(-Math.sin(root.rotation.y + yaw), 0, -Math.cos(root.rotation.y + yaw)).multiplyScalar(clamp((p.speed || 0) * 0.07, -0.5, 0.8));
   };
   rig.dispose = () => { for (const k in m) m[k].dispose(); fm.dispose(); mesh.skeleton.dispose(); };
+  woundRig(rig, [m.skin, m.bone], ['neck', 'neck1', 'neck2', 'head', 'tail1', 'tail2'], { r: 0.26, max: 0.65, kick: 2.6 });
   return rig;
 }
 let gb = null;

@@ -38,7 +38,7 @@ A super-jacked giant who fell with the first asteroid and lay buried for 66 mill
 Sculpt tips: build muscle groups from many overlapping `limb`s, not one tube. Use `k` (blend radius) small for definition, large for soft flesh. `displace` for wrinkles and folds. `paint(info, c)` gets position, normal, AO and tag: use it for countershading, stripes, scars, mud on the feet. Use `cell` to control triangle count.
 
 ## Seeing your work (required, repeatedly)
-A dev server is already running on **http://localhost:5199** (no hot reload; each page load is fresh). Do not start or stop it.
+The scripts in `tools/` start their own short-lived web server (`tools/serve.mjs`), so nothing has to be running. In your own scripts: `import { base } from ".../tools/serve.mjs"` and open `${await base()}/index.html`. Do not start a server that keeps running.
 
 `node tools/shot.mjs "viewer.html?m=<module path under src, no .js>&f=<export>&<opts>" /absolute/out.png`
 
@@ -115,7 +115,7 @@ Also `createShieldProp() -> { root, update(dt, spin) }` (world copy for the thro
 ## Module: audio (`src/audio/index.js`)
 Recorded, openly licensed music and sound effects played through Web Audio (sources in CREDITS.md). `export const audio = { init(), resume(), sfx(name, { pos, vol, rate }), listener(pos, forward), loop(name, on, { pos, vol }), music(track), intensity(0..3), duck(amount, seconds), slowmo(k), setVolumes({ master, music, sfx }), suspend() }`
 Music tracks: `title`, `level`, `boss`, `victory`. `intensity` layers in: 0 = drone and tribal toms, 1 = palm-muted chug, 2 = full riff and double kick, 3 = blast beats and lead. Changes land on the bar.
-SFX names: `shotgun, shotgunRack, spikeFire, spikeHit, chainSpin, meteorCall, meteorFall, meteorImpact, switch, dryFire, parry, parryPerfect, blockHit, shieldUp, shieldThrow, shieldSaw (loop), shieldCatch, shieldStick, chargeStart, chargeHit, melee, meleeHit, execute, hitFlesh, hitArmor, headshot, gib, kill, explosion, step, land, jump, playerHurt, playerDeath, lavaBurn (loop), pickupHealth, pickupArmor, pickupAmmo, pickupWeapon, gateOpen, gateClose, raptorCry, raptorBite, raptorPounce, raptorDeath, spitterCry, spit, spitterDeath, ankyRoar, ankyTail, ankySlam, ankyDeath, shellBreak, pteroScreech, pteroBomb, pteroDeath, rexRoar, rexBite, rexStomp, rexCannon, rexBeam (loop), rexStagger, rexDeath, projectileFly (loop), uiHover, uiSelect, waveStart, waveClear, lavaAmb (loop), jungleAmb (loop)`
+SFX names: `shotgun, shotgunRack, spikeFire, spikeHit, chainSpin, meteorCall, meteorFall, meteorImpact, switch, dryFire, parry, parryPerfect, blockHit, shieldUp, shieldThrow, shieldSaw (loop), shieldCatch, shieldStick, chargeStart, chargeHit, melee, meleeHit, execute, hitFlesh, hitArmor, headshot, gib, kill, explosion, step, land, jump, playerHurt, playerDeath, lavaBurn (loop), thrallCry, thrallLeap, thrallDeath, behemothRoar, behemothStep, behemothSweep, behemothQuake, behemothCharge, behemothCannon, behemothDeath, hellTurn, eruption, corruptLoop (loop), multiKill, parryCue, urnBreak, pillarFall, pickupHealth, pickupArmor, pickupAmmo, pickupWeapon, gateOpen, gateClose, raptorCry, raptorBite, raptorPounce, raptorDeath, spitterCry, spit, spitterDeath, ankyRoar, ankyTail, ankySlam, ankyDeath, shellBreak, pteroScreech, pteroBomb, pteroDeath, rexRoar, rexBite, rexStomp, rexCannon, rexBeam (loop), rexStagger, rexDeath, projectileFly (loop), uiHover, uiSelect, waveStart, waveClear, lavaAmb (loop), jungleAmb (loop)`
 
 ## Module: ui (`src/ui/index.js`, `src/ui/font.js`, `src/ui/ui.css`)
 `createUI(rootEl) -> ui`

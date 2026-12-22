@@ -21,3 +21,5 @@ export function createSubs() {
     show(id) { if (id === cur) return; cur = id; if (!id) { cap.classList.remove('iv-on'); return; } cap.replaceChildren(text('TETHYS', { size: 11, fill: '#ff8a3c', track: 16 }), ...wrap(LINES[id].toUpperCase()).map((l) => text(l, { size: 18 }))); cap.classList.remove('iv-on'); void cap.offsetWidth; cap.classList.add('iv-on'); },
     hint(on) { hint.classList.toggle('iv-on', on); }, progress(k) { if (Math.abs(k - w) > 0.004) { w = k; fill.style.transform = `scaleX(${k})`; } }, dispose() { root.remove(); } };
 }
+/** One flat colour over everything for a few frames: hides the change from film to game, whatever the game draws first. */
+export function seam(css, ms = 70) { const d = document.createElement('div'); d.style.cssText = `position:fixed;inset:0;z-index:29;pointer-events:none;background:${css}`; document.body.append(d); setTimeout(() => d.remove(), ms); }

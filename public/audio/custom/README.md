@@ -7,6 +7,7 @@ Put a file here and reload. It replaces the built-in track of the same name.
 | `title` | title screen |
 | `intro` | opening cinematic, under the voice |
 | `level` | all fights before the boss |
+| `giant` | while the walking shrine is alive in the courtyard |
 | `boss` | boss fight |
 | `victory` | end screen |
 

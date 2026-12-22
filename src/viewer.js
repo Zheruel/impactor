@@ -6,7 +6,7 @@ const q = new URLSearchParams(location.search), num = (k, d) => (q.has(k) ? pars
 const E = createEngine(document.getElementById('c')); E.maxPixelRatio = num('pr', 1); E.adaptive = false; E.resize(); E.vmVisible = false; E.post.p.paint = num('paint', 0.8);
 window.E = E; window.THREE = THREE; const mods = import.meta.glob('./**/*.js');
 (async () => {
-  const lights = addLights(E.scene); E.scene.fog.density = num('fog', 0.006);
+  await E.ready; const lights = addLights(E.scene); E.scene.fog.density = num('fog', 0.006);
   const m = await mods[`./${q.get('m')}.js`](); const t0 = performance.now(); const fn = m[q.get('f') || 'default']; let args = q.has('a') ? JSON.parse(q.get('a')) : {}; const obj = await fn(args, E); const ms = performance.now() - t0;
   const root = obj.root || obj.mesh || obj; const n = num('n', 1);
   if (root.isObject3D && !root.parent) E.scene.add(root);

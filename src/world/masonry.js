@@ -4,6 +4,8 @@ import { rng, TAU, clamp, fbm3 } from '../core/util.js';
 import { cell } from './shaders.js';
 import { M4 } from './kit.js';
 
+/** Wet black temple stone of the arena. */
+export const BLACK = [0x353d3c, 0x2a3130, 0x414846, 0x232928, 0x393e38];
 export const TONES = [0x7c7466, 0x6c675a, 0x8a8070, 0x5f5a50, 0x766a5a], DARK = [0x2c2628, 0x342c2e, 0x241f22, 0x3a3030], OBS = [0x1a161c, 0x201b22, 0x141116, 0x261e24];
 /** Atlas cells by name. */
 export const RELIEF = { disc: cell(0, 0, 2, 2), ammonite: cell(2, 0), jaws: cell(3, 0), claws: cell(2, 1), meteor: cell(3, 1), teeth: cell(0, 2, 4, 0.5, 0.001), saga: cell(0, 2.5, 4, 0.5, 0.001), worship: cell(0, 3), ribs: cell(1, 3), eye: cell(2, 3), script: cell(3, 3) };
@@ -12,13 +14,14 @@ const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 /** Local frame on a vertical wall face from a to b (xz). The face looks to the LEFT of a->b seen from above... n = (dz, -dx) flipped so that quads are CCW from the front. */
 function frame(ax, az, bx, bz) { const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L; return { L, nx: -uz, nz: ux, at: (s, y, o = 0) => [ax + ux * s - uz * o, y, az + uz * s + ux * o] }; }
 /** Block wall whose front is visible when a is on the viewer's left and b on the right. */
-export function blockWall(kit, chunk, [ax, az], [bx, bz], y0, y1, { seed = 1, row = 1.35, len = 2.5, out = 0.16, mat = 'stone', tones = TONES, bev = 0.07, ao = 3, moss = 0 } = {}) {
+export function blockWall(kit, chunk, [ax, az], [bx, bz], y0, y1, { seed = 1, row = 1.35, len = 2.5, out = 0.16, mat = 'stone', tones = TONES, bev = 0.07, ao = 3, hi = 1, top = null } = {}) {
   const S = kit.soup(mat, chunk), r = rng(seed * 31 + 7), F = frame(ax, az, bx, bz), rows = Math.max(1, Math.round((y1 - y0) / row)), h = (y1 - y0) / rows;
-  S.color(0x120c0d); S.quad(F.at(0, y0, -0.12), F.at(F.L, y0, -0.12), F.at(F.L, y1, -0.12), F.at(0, y1, -0.12));
-  for (let j = 0; j < rows; j++) { let s = 0; const Y = y0 + j * h; while (s < F.L - 0.05) { let w = len * r.range(0.65, 1.4); if (F.L - s - w < len * 0.45) w = F.L - s; const o = r() < 0.08 ? -0.05 : r() * r() * out, g = 0.018, b = bev, k = clamp(0.62 + (Y - y0) / ao * 0.38, 0.62, 1) * r.range(0.82, 1.14);
+  if (!top) { S.color(0x0a0809); S.quad(F.at(0, y0, -0.12), F.at(F.L, y0, -0.12), F.at(F.L, y1, -0.12), F.at(0, y1, -0.12)); }
+  for (let j = 0; j < rows; j++) { let s = 0; const Y = y0 + j * h; while (s < F.L - 0.05) { let w = len * r.range(0.65, 1.4); if (F.L - s - w < len * 0.45) w = F.L - s; if (top) { const q = F.at(s + w / 2, 0); if (Y + h * 0.5 > top(q[0], q[2])) { s += w; continue; } } const o = r() < 0.08 ? -0.05 : r() * r() * out, g = 0.018, b = bev, k = clamp(0.62 + (Y - y0) / ao * 0.38, 0.62, 1) * r.range(0.82, 1.14);
       S.color(r.pick(tones), k); const p = (u, v, d) => F.at(s + u, Y + v, d), chip = r() < 0.16 ? r.range(0.15, 0.45) : 0;
+      if (top) { S.color(0x060707); S.quad(F.at(s, Y, -0.12), F.at(s + w, Y, -0.12), F.at(s + w, Y + h, -0.12), F.at(s, Y + h, -0.12)); S.color(r.pick(tones), k); }
       const A = p(g + b, g + b, o), B = p(w - g - b, g + b, o), C = p(w - g - b - chip, h - g - b, o), C2 = p(w - g - b, h - g - b - chip, o), D = p(g + b, h - g - b, o); if (chip) { S.quad(A, B, C2, C); S.tri(A, C, D); S.tri(C, C2, p(w - g - b, h - g - b, -0.1)); } else S.quad(A, B, C, D);
-      const a = p(g, g, -0.12), bb = p(w - g, g, -0.12), c = p(w - g, h - g, -0.12), d = p(g, h - g, -0.12); S.quad(a, bb, B, A, null, [0.5, 0.5, 0.8, 0.8]); S.quad(D, C, c, d, null, [1.25, 1.25, 1.1, 1.1]); S.quad(a, A, D, d); if (!chip) S.quad(B, bb, c, C); s += w; } }
+      const a = p(g, g, -0.12), bb = p(w - g, g, -0.12), c = p(w - g, h - g, -0.12), d = p(g, h - g, -0.12); S.quad(a, bb, B, A, null, [0.5, 0.5, 0.8, 0.8]); S.quad(D, C, c, d, null, [hi, hi, hi * 0.88, hi * 0.88]); S.quad(a, A, D, d); if (!chip) S.quad(B, bb, c, C); s += w; } }
 }
 /** Carved panel (or long frieze) standing proud of a wall. */
 export function panel(kit, chunk, [ax, az], [bx, bz], y0, y1, uv, { out = 0.22, mat = 'relief', color = 0x74625a, frameW = 0, rep = 1 } = {}) {
@@ -37,10 +40,10 @@ export function flags(kit, chunk, x0, x1, z0, z1, { seed = 1, size = 2.1, y = ()
   const S = kit.soup(mat, chunk), r = rng(seed * 13 + 3), rows = Math.round(Math.abs(z1 - z0) / size), dz = (z1 - z0) / rows;
   for (let j = 0; j < rows; j++) { let x = x0; const za = z0 + j * dz, zb = za + dz; while (x < x1 - 0.05) { let w = size * r.range(0.7, 1.5); if (x1 - x - w < size * 0.5) w = x1 - x; const cx = x + w / 2, cz = (za + zb) / 2; if (inside(cx, cz)) stone(S, r, [[x + gap, Math.max(za, zb) - gap], [x + w - gap, Math.max(za, zb) - gap], [x + w - gap, Math.min(za, zb) + gap], [x + gap, Math.min(za, zb) + gap]], y, jit, tones, bright, mag); x += w; } }
 }
-function stone(S, r, P, y, jit, tones, bright, mag) {
+export function stone(S, r, P, y, jit, tones, bright, mag) {
   const cx = P.reduce((s, p) => s + p[0], 0) / P.length, cz = P.reduce((s, p) => s + p[1], 0) / P.length, dy = r.range(-jit, jit * 0.6), tx = r.range(-1, 1) * jit * 0.35, tz = r.range(-1, 1) * jit * 0.35, H = (p) => y(p[0], p[1]) + dy + (p[0] - cx) * tx + (p[1] - cz) * tz, sh = 0.07; S.color(r.pick(tones), bright * r.range(0.78, 1.16)); S.mag = mag;
   const T = P.map((p) => { const dx = cx - p[0], dz = cz - p[1], l = Math.hypot(dx, dz) || 1, q = [p[0] + (dx / l) * sh, p[1] + (dz / l) * sh]; return [q[0], H(q), q[1]]; }), B = P.map((p) => [p[0], H(p) - 0.16, p[1]]), n = P.length;
-  for (let i = 1; i < n - 1; i++) S.tri(T[0], T[i], T[i + 1]); for (let i = 0; i < n; i++) { const k = (i + 1) % n; S.quad(B[i], B[k], T[k], T[i], null, [0.55, 0.55, 1.05, 1.05]); } S.mag = 0;
+  for (let i = 1; i < n - 1; i++) S.tri(T[0], T[i], T[i + 1]); for (let i = 0; i < n; i++) { const k = (i + 1) % n; S.quad(B[i], B[k], T[k], T[i], null, [0.5, 0.5, S.hi * 0.94, S.hi * 0.94]); } S.mag = 0;
 }
 /** Paving in concentric rings around (0, cz). */
 export function ringFlags(kit, chunk, cz, r0, r1, { seed = 1, size = 2.1, y = () => 0, inside = () => true, tones = TONES, mat = 'floor', jit = 0.035, gap = 0.05, mag = 0, bright = 0.62 } = {}) {
@@ -49,7 +52,7 @@ export function ringFlags(kit, chunk, cz, r0, r1, { seed = 1, size = 2.1, y = ()
 }
 /** Sheet of ground under paving (or bare rock) sampled from a height function, optionally with magma cracks. */
 export function sheet(kit, chunk, mat, x0, x1, z0, z1, step, y, paint, magma = () => 0, skip = null) {
-  const nx = Math.max(1, Math.round((x1 - x0) / step)), nz = Math.max(1, Math.round((z1 - z0) / step)), p = [], n = [], c = [], b = [], idx = [], id = [], C = new THREE.Color(), e = 0.2;
+  const nx = Math.max(1, Math.round((x1 - x0) / step)), nz = Math.max(1, Math.round(Math.abs(z1 - z0) / step)), p = [], n = [], c = [], b = [], idx = [], id = [], C = new THREE.Color(), e = 0.2;
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz; if (skip && skip(x, z)) { id.push(-1); continue; } id.push(p.length / 3); const h = y(x, z), gx = (y(x + e, z) - y(x - e, z)) / (2 * e), gz = (y(x, z + e) - y(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz); p.push(x, h, z); n.push(-gx / l, 1 / l, -gz / l); paint(x, z, h, C); c.push(C.r, C.g, C.b); b.push(0, magma(x, z)); }
   const w = nx + 1; for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = id[j * w + i], d = id[j * w + i + 1], f = id[(j + 1) * w + i], g = id[(j + 1) * w + i + 1]; if (a < 0 || d < 0 || f < 0 || g < 0) continue; if (z1 > z0) idx.push(a, f, d, d, f, g); else idx.push(a, d, f, d, g, f); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('bake', new THREE.Float32BufferAttribute(b, 2)); g.setIndex(idx); kit.add(mat, chunk, g); return g;

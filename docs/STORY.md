@@ -21,4 +21,5 @@
 | t12 | courtyard | This court was built by worshippers. Disappoint them. |
 | t13 | pit | They fed the green herds to this place. Close it. |
 | t14 | summit | The king is awake. Make him kneel. |
+| t16 | court falls to Hell (mid-fight) | The jungle is dying around you. Hell is calling in the debt. |
 | t15 | boss dead | The pact is broken. Listen. The green half is singing. |

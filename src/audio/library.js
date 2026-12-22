@@ -1,7 +1,7 @@
 // Loads and decodes the recordings in public/audio. Effects and voice load up front, music when it is needed.
 import { BASE, CLICK, SFX, VOICE, MUSIC, LEVELS } from './manifest.js';
 
-const RATE = 44100, ROOT = `${import.meta.env?.BASE_URL ?? '/'}audio/`, SPRITES = ['sfx-fight', 'sfx-beasts', 'ambience', 'voice'];
+const RATE = 44100, ROOT = `${import.meta.env?.BASE_URL ?? '/'}audio/`, SPRITES = ['sfx-fight', 'sfx-beasts', 'sfx-war', 'ambience', 'voice'];
 /** Files the player dropped in public/audio/custom. The list is made by Vite, so a missing file is never requested. */
 let own = []; try { own = Object.keys(import.meta.glob('/public/audio/custom/*.{mp3,m4a,ogg,wav,flac,json}')); } catch { /* running without Vite: built-in tracks only */ }
 const customUrl = (path) => ROOT + path.split('/audio/')[1].split('/').map(encodeURIComponent).join('/');
@@ -22,7 +22,7 @@ function builtIn(id, buf) {
 /** Dropped-in track: beats and sections are detected here unless tracks.json gives them. */
 async function dropIn(id, path, slot, hint = {}) {
   const buf = await fetchAudio(customUrl(path)), T = { id, buf, custom: true };
-  if (slot !== 'level' && slot !== 'boss' && !hint.sections) { const x = Math.min(1.5, buf.duration * 0.1); T.begin = 0; T.loop = [0, buf.duration]; T.fade = x; return level(T); }
+  if (!['level', 'boss', 'giant'].includes(slot) && !hint.sections) { const x = Math.min(1.5, buf.duration * 0.1); T.begin = 0; T.loop = [0, buf.duration]; T.fade = x; return level(T); }
   const given = Array.isArray(hint.sections) && hint.sections.length > 0, a = given && hint.bpm ? null : await analyse(buf, hint), bar = 240 / (hint.bpm || a.bpm); let bars = a?.bars;
   if (hint.bpm) { bars = []; for (let t = (hint.offset || 0) % bar; t < buf.duration; t += bar) bars.push(t); }
   const snap = (t) => { const n = bars.reduce((p, q) => (Math.abs(q - t) < Math.abs(p - t) ? q : p), bars[0]); return Math.abs(n - t) < bar * 0.3 ? n : t; };

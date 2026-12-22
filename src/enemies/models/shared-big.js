@@ -5,6 +5,7 @@ import { getTextures } from '../../render/textures.js';
 import { Sculpt } from '../../sculpt/sdf.js';
 import { horn, shard, merge, tint, place } from '../../sculpt/parts.js';
 import { clamp, lerp, fbm3, rng, smoothstep } from '../../core/util.js';
+import { Flinch, MAXW, WOUND } from './shared-horde.js';
 
 // ---------------------------------------------------------------- geometry
 /** Combine several Sculpt.build() results that use the same bones into one skinned geometry, one group per slot. fx(x,y,z,nx,ny,nz,slot,boneName) -> [crack, bounceA, bounceB]. */
@@ -82,7 +83,7 @@ export function molten({ crackScale = 0.24, crack = 0.4, hot = 1, tele = 1, tele
         { vec3 cw = pow(abs(normalize(vPN)), vec3(6.)); cw /= cw.x+cw.y+cw.z; float a = cav(vPP*uCrkS, cw), b = cav(vPP*uCrkS*2.3+.31, cw); float th = clamp(vFx.x*uCrack, 0., 1.3);
           cLine = max(1.-smoothstep(th*.12, th*.6+.004, a), (1.-smoothstep(th*.05, th*.36+.004, b))*.8) * smoothstep(.04,.2,th); cHalo = (1.-smoothstep(0., .5+th*.3, a)) * smoothstep(.02,.3,th); diffuseColor.rgb *= mix(1., .22, max(cHalo*.8, cLine)); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        { float fl = .72 + .28*sin(uTime*1.9 - vPP.y*1.6 + vPP.z*1.1) ; float e = cLine; totalEmissiveRadiance += (vec3(1.,.07,.008)*.9*sqrt(max(e,0.)) + vec3(1.,.3,.03)*2.4*e*e + vec3(1.,.72,.25)*2.6*pow(e,6.)*min(uCrack*1.4,1.)) * uHot * fl + vec3(1.,.09,.01)*cHalo*.22*uHot*uCrack;
+        { float fl = .72 + .28*sin(uTime*1.9 - vPP.y*1.6 + vPP.z*1.1) ; float e = cLine; totalEmissiveRadiance += (vec3(1.,.07,.008)*.9*sqrt(max(e,0.)) + vec3(1.,.3,.03)*2.4*e*e + vec3(1.,.72,.25)*2.6*pow(e,6.)*min(uCrack*1.4,1.)) * uHot * fl + vec3(1.,.09,.01)*cHalo*.1*uHot*uCrack;
           float tn = .35+1.1*pTone; totalEmissiveRadiance += (uBounceA*vFx.y + uBounceB*vFx.z*(1.-uTeleM)) * tn * (.4+.6*pCav); totalEmissiveRadiance += vec3(.0357,1.,.745) * uTele * uTeleK * mix(1., vFx.z, uTeleM) * (.6 + 1.1*pTone); }`);
   };
   return m;
@@ -91,6 +92,30 @@ export function molten({ crackScale = 0.24, crack = 0.4, hot = 1, tele = 1, tele
 export function tame(m, k = 0.5, b = 0.05) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey; m.customProgramCacheKey = () => `${key()}-h${k}-${b}`;
   m.onBeforeCompile = (s, r) => { base(s, r); s.fragmentShader = s.fragmentShader.replace('vec3(1.,.62,.2), uHeat)', 'vec3(1.,.34,.05), uHeat)').replace(/\(cr\*[\d.]+ \+ [\d.]+\*uHeat\*uHeat\)/, `(pow(cr, 1.7)*${(k * 5).toFixed(3)} + ${b.toFixed(3)}*uHeat*uHeat)`); }; return m;
+}
+/** Adds shot wounds to a painted() or molten() material: torn hide, wet meat, bone in the deepest part. Driven by woundRig(). melt: the material has magma cracks to put out. */
+export function gored(m, melt = true) {
+  const u = m.userData.u, base = m.onBeforeCompile, key = m.customProgramCacheKey; Object.assign(u, { uW: { value: Array.from({ length: MAXW }, () => new THREE.Vector4(0, 0, 0, 1)) }, uWn: { value: 0 } }); m.customProgramCacheKey = () => `${key()}-gored${melt}`;
+  m.onBeforeCompile = (s, r) => { base(s, r); Object.assign(s.uniforms, u);
+    s.fragmentShader = s.fragmentShader.replace('uEdge * pow(', 'uEdge * (1. - wR) * pow(').replace('uRimPower * fr', 'uRimPower * (1. - wR) * fr').replace('#include <common>', `#include <common>\n uniform vec4 uW[${MAXW}]; uniform float uWn; float wR; ${WOUND}`)
+      .replace('#include <roughnessmap_fragment>', `{ wR = 0.; if (uWn > 0.) { float d = woundAt(vPP), dn = d + (pTone - .5)*.42, ink = smoothstep(-.75, .05, d + (pTone - .62)*1.5) * step(-.9, d); float lip = smoothstep(-.02, .05, dn) * (1. - smoothstep(.07, .16, dn)); wR = smoothstep(.05, .13, dn); float bn = smoothstep(.62, .72, dn + (pCav - .5)*.2);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.1, .005, .004)*(.5 + pTone), ink*.75); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .2, .14), lip*.8); vec3 raw = mix(vec3(.03, .001, .001), vec3(.45, .025, .014), smoothstep(.3, .72, pTone*.6 + pCav*.4)) * mix(1., .55, smoothstep(0., .5, d)); diffuseColor.rgb = mix(mix(diffuseColor.rgb, raw, wR), vec3(.3, .22, .15)*(.55 + .7*pTone), bn); ${melt ? 'cLine *= 1. - wR; cHalo *= 1. - wR;' : ''} } }
+        #include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .3 + .2*pTone, wR);`); }; return m;
+}
+const wM0 = new THREE.Matrix4(), wV0 = new THREE.Vector3(), wD0 = new THREE.Vector3(), wX0 = new THREE.Vector3(), snaps = new WeakMap();
+/** Gives a giant rig hurtAt(part, worldPoint, dir, amount): wounds on the gored() materials in mats, and a spring flinch on the bones in springs. */
+export function woundRig(rig, mats, springs, { r = 0.2, max = 0.5, kick = 5 } = {}) {
+  const mesh = rig.mesh, geo = mesh.geometry, W = Array.from({ length: MAXW }, () => new THREE.Vector4(0, 0, 0, 1)); for (const m of mats) m.userData.u.uW.value = W; let n = 0; rig.flinch = new Flinch(rig.bones, springs);
+  let snap = snaps.get(geo); if (!snap) { const P = geo.attributes.position, st = Math.max(1, Math.floor(P.count / 2200)), a = []; for (let i = 0; i < P.count; i += st) a.push(P.getX(i), P.getY(i), P.getZ(i)); snaps.set(geo, (snap = new Float32Array(a))); }
+  rig.hurtAt = (part, pt, dir, amount = 0.5) => {
+    let best = null, bd = 1e9; for (const h of rig.hits) { h.bone.localToWorld(wV0.copy(h.offset)); const d = wV0.distanceTo(pt) - h.r + (part && h.part !== part ? 0.4 : 0); if (d < bd) { bd = d; best = h; } } const bi = best ? mesh.skeleton.bones.indexOf(best.bone) : -1; if (bi < 0) return;
+    // World point back to the rest pose, then onto the hide.
+    wM0.multiplyMatrices(best.bone.matrixWorld, mesh.skeleton.boneInverses[bi]).invert(); wV0.copy(pt).applyMatrix4(wM0); let mi = 0, md = 1e9; for (let i = 0; i < snap.length; i += 3) { const d = (snap[i] - wV0.x) ** 2 + (snap[i + 1] - wV0.y) ** 2 + (snap[i + 2] - wV0.z) ** 2; if (d < md) { md = d; mi = i; } } wV0.lerp(wD0.set(snap[mi], snap[mi + 1], snap[mi + 2]), 0.8);
+    const r0 = r * (0.7 + 0.75 * Math.sqrt(amount)); let w = null; for (let i = 0; i < n; i++) if (Math.hypot(W[i].x - wV0.x, W[i].y - wV0.y, W[i].z - wV0.z) < W[i].w * 0.85) { w = W[i]; w.w = Math.min(max, Math.cbrt(w.w ** 3 + r0 ** 3)); break; }
+    if (!w) { if (n < MAXW) w = W[n++]; else { w = W[0]; for (const o of W) if (o.w < w.w) w = o; } w.set(wV0.x, wV0.y, wV0.z, r0); } for (const m of mats) m.userData.u.uWn.value = n; rig.wounds = n; if (!dir) return;
+    let b = best.bone, k = amount * kick; for (let i = 0; i < 4 && b?.isBone; i++) { b.getWorldPosition(wV0); wD0.copy(pt).sub(wV0); if (wD0.lengthSq() < 0.01) wD0.set(0, 0.1, 0); wX0.crossVectors(wD0.normalize(), dir); const l = wX0.length(); if (l > 0.05) rig.flinch.push(b.name, wX0.divideScalar(l), k * (0.45 + 0.55 * l)); k *= 0.55; b = b.parent; }
+  };
+  const up = rig.update; rig.update = (dt, p) => { up(dt, p.time === undefined ? { ...p, time: 0 } : p); if (p.action !== 'death') rig.flinch.apply(dt); }; return rig;
 }
 /** Unlit HDR material that takes its colour from vertex colours; .color is the live multiplier. */
 export const vglow = (opts = {}) => { const m = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, ...opts }); m.toneMapped = false; return m; };

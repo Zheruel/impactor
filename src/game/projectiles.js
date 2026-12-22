@@ -34,7 +34,7 @@ export class Projectiles {
         if (!dead && l < 0.85 + p.size * 0.6 + d * 0.5) { P.hurt(p.dmg, p.pos); g.fx.spark(p.pos, _d, 10, { color: c }); dead = true; } }
       if (!dead && wall) { dead = true; p.pos.copy(wall.point).addScaledVector(wall.normal, 0.1); if (p.splash) { g.fx.explosion(p.pos, p.splash * 0.33, { color: c }); g.audio.sfx('explosion', { pos: p.pos, vol: 0.7 }); const l = p.pos.distanceTo(P.center); if (l < p.splash && !p.back) P.hurt(p.dmg * (1 - 0.6 * l / p.splash), p.pos); } else { g.fx.spark(p.pos, wall.normal, 9, { color: c, speed: 7 }); g.fx.glow(p.pos, 0.9, c, 0.12); g.fx.decal(p.pos, wall.normal, 0.7, 1); } }
       if (dead) { g.E.scene.remove(p.m); this.free.push(p.m); this.list.splice(i, 1); continue; }
-      p.m.position.copy(p.pos); const pulse = p.parryable && !p.back ? 1 + 0.16 * Math.sin(g.E.time * 26) : 1; p.m.scale.set(p.size * pulse, p.size * pulse, p.size * (p.back ? 3 : 1.6)); p.m.lookAt(_a.copy(p.pos).add(p.vel)); p.tr -= dt; if (p.tr <= 0) { p.tr = 0.016; const A = g.fx.add_; A.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0, p.back ? 0.22 : 0.3, p.size * 2.5, p.size * 0.5, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5, 0.65); if (Math.random() < 0.5) A.add(p.pos.x, p.pos.y, p.pos.z, rand(-1.5, 1.5), rand(-1.5, 1.5), rand(-1.5, 1.5), 1, 0.35, 0.02, 0.01, c[0], c[1], c[2], 1, 3, 0, 0.03); }
+      p.m.position.copy(p.pos); const pulse = p.parryable && !p.back ? 1 + 0.16 * Math.sin(g.E.time * 26) : 1; p.m.scale.set(p.size * pulse, p.size * pulse, p.size * (p.back ? 3 : 1.6)); p.m.lookAt(_a.copy(p.pos).add(p.vel)); p.m.visible = false; g.fx.shot(p, dt);
     }
     g.audio.loop('projectileFly', !!np && nearest < 22, np ? { pos: np.pos, vol: clamp(1 - nearest / 22) } : undefined);
   }
