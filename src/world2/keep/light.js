@@ -11,7 +11,7 @@ const V3 = THREE.Vector3, tex3 = () => { const t = new THREE.Data3DTexture(new U
 /** Shared uniforms. uColdK / uWarmK scale the two layers, uFlashK adds lightning. */
 export const K = {
   tLA: { value: tex3() }, tLB: { value: tex3() }, tLC: { value: tex3() }, uLO: { value: new V3(VOL.x, VOL.y, VOL.z) }, uLS: { value: new V3(1 / (VOL.nx * VOL.cell), 1 / (VOL.ny * VOL.cell), 1 / (VOL.nz * VOL.cell)) },
-  uCold: { value: new THREE.Color(0.86, 0.98, 1.18) }, uWarm: { value: new THREE.Color(1, 0.49, 0.19) }, uColdK: { value: 1.6 }, uWarmK: { value: 0.92 }, uCamSky: { value: 1 }, uFlick: { value: 1 },
+  uCold: { value: new THREE.Color(0.86, 0.98, 1.18) }, uWarm: { value: new THREE.Color(1, 0.49, 0.19) }, uColdK: { value: 1.6 }, uWarmK: { value: 0.92 }, uCamSky: { value: 1 }, uFlick: { value: 1 }, uHaze: { value: new THREE.Color(0, 0, 0) }, uHazeOut: { value: 0 },
 };
 export const volume = { a: null, b: null, sun: null, ready: false };
 /** Raw volume layout: nx*ny*nz * RGBA8 (cold), then the same for warm light, then R8 sun visibility. */
@@ -30,7 +30,7 @@ export function lightAt(p, out) {
 }
 /* Encoding. A: sqrt(L0 / cold), dir.xyz   B: sqrt(L0 / warm), dir.xyz   C: sun visibility. dir = first moment over mean radiance, -1..1. */
 const PARS = /* glsl */`
-  varying vec3 vKeepP; uniform highp sampler3D tLA, tLB, tLC; uniform vec3 uLO, uLS, uCold, uWarm; uniform float uColdK, uWarmK, uCamSky, uFlick;
+  varying vec3 vKeepP; uniform highp sampler3D tLA, tLB, tLC; uniform vec3 uLO, uLS, uCold, uWarm, uHaze; uniform float uHazeOut, uColdK, uWarmK, uCamSky, uFlick;
   float kCold, kWarm, kSun, kSky; vec3 kCd, kWd;
   /** Irradiance / pi from mean radiance l and direction ratio d. */
   float kIrr(float l, vec3 d, vec3 n){ float r = clamp(length(d), 0., .98); float a = (1.-r)/(1.+r), p = 1.+2.*r, q = .5 + .5*dot(n, d)/max(r, 1e-3); return l*(a + (1.-a)*(p+1.)*pow(clamp(q,0.,1.), p)); }`;
@@ -48,10 +48,10 @@ const LIGHTS = () => {
       float wl = length(kWd); if (wl > .02 && kWarm > .001) { vec3 L = normalize((viewMatrix*vec4(kWd,0.)).xyz); PhysicalMaterial pm = material; pm.roughness = max(pm.roughness, .3); reflectedLight.directSpecular += saturate(dot(geometryNormal, L))*uWarm*kWarm*wl*12.566*BRDF_GGX(L, geometryViewDir, geometryNormal, pm)*.8; } }`;
 };
 const FOG = /* glsl */`#ifdef USE_FOG
-  { vec4 af = atmoFog(vFogRel); float fk = .5*(kSky + uCamSky); gl_FragColor.rgb = mix(gl_FragColor.rgb, af.rgb*mix(.16, 1., fk*fk) + uWarm*min(kWarm, 1.5)*.016, af.a); }
+  { vec4 af = atmoFog(vFogRel); float fk = .5*(kSky + uCamSky); gl_FragColor.rgb = mix(gl_FragColor.rgb, af.rgb*mix(.16, 1., fk*fk) + uWarm*min(kWarm, 1.5)*.016, af.a) + uHaze*(1.-exp(-max(length(vFogRel)-3., 0.)*mix(.055, .13, uHazeOut)))*(.35+min(kWarm, 1.2))*(1.-.6*kSky)*mix(1., exp(-max(vFogRel.y, 0.)*.22 - max(length(vFogRel)-16., 0.)*.035), uHazeOut); }
 #endif`;
 /** Make a material use the baked light. offset: vertex colour alpha picks a different part of the texture for every stone. topByAlpha: vertex alpha scales the `top` layer (mud over paving). */
-export function lit(mat, { offset = false, topByAlpha = false } = {}) {
+export function lit(mat, { offset = false, topByAlpha = false, haze = 1 } = {}) {
   const prev = mat.onBeforeCompile, key = mat.customProgramCacheKey?.() || '';
   mat.onBeforeCompile = (s, r) => {
     prev.call(mat, s, r); Object.assign(s.uniforms, K);
@@ -65,11 +65,11 @@ export function lit(mat, { offset = false, topByAlpha = false } = {}) {
       #endif
       vKeepP = (wm * vec4(transformed, 1.)).xyz; }`);
     if (offset) s.vertexShader = s.vertexShader.replace('vPN = normalize(mat3(pm) * objectNormal); }', 'vPN = normalize(mat3(pm) * objectNormal);\n#ifdef USE_COLOR_ALPHA\n vPP += floor(color.a*255.+.5)*vec3(1.37,2.11,1.73);\n#endif\n }');
-    let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <lights_fragment_begin>', LIGHTS()).replace('#include <lights_fragment_maps>', '').replace('#include <fog_fragment>', FOG);
+    let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${PARS}`).replace('#include <lights_fragment_begin>', LIGHTS()).replace('#include <lights_fragment_maps>', '').replace('#include <fog_fragment>', haze === 1 ? FOG : FOG.replace('+ uHaze*', `+ ${haze.toFixed(2)}*uHaze*`));
     f = f.replaceAll('vec3(vPP.x*.043+.2, 0., vPP.z*.043)', 'vec3(vKeepP.x*.043+.2, 0., vKeepP.z*.043)'); if (topByAlpha) f = f.replace(')*.35) * uTopAmt;', ')*.35 + vColor.a*.9 - .55) * uTopAmt;');
     s.fragmentShader = f;
   };
-  mat.customProgramCacheKey = () => `keep-${key}-${+offset}${+topByAlpha}`; return mat;
+  mat.customProgramCacheKey = () => `keep-${key}-${+offset}${+topByAlpha}${haze}`; return mat;
 }
 
 // ------------------------------------------------------------------------------------------------ light shafts and dust

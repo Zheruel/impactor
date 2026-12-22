@@ -189,7 +189,7 @@ export class Mason {
   }
   _set(c, on, hi) { const m = c.mesh, d = c.id; if (d[0] >= 0) m.setVisibleAt(d[0], on && (hi || d[1] < 0)); if (d[1] >= 0) m.setVisibleAt(d[1], on && !hi); if (d[2] >= 0) m.setVisibleAt(d[2], on); }
   /** Pick the detailed or the light version per chunk; hide whole zones that cannot be seen. */
-  cull(p, show, far = 260) { for (let i = 0; i < this.chunks.length; i++) { const c = this.chunks[i], d = Math.hypot(c.x - p.x, c.z - p.z) - c.r, on = show(c.zone) && d < far, hi = d < this.near - CELL * 0.35 && c.id[0] >= 0; if (on !== c.on || hi !== c.hi) { c.on = on; c.hi = hi; this._set(c, on, hi); } } }
+  cull(p, show, far = 260, seen = null) { for (let i = 0; i < this.chunks.length; i++) { const c = this.chunks[i], d = Math.hypot(c.x - p.x, c.z - p.z) - c.r, on = show(c.zone) && d < far && (!seen || seen(c)), hi = d < this.near - CELL * 0.35 && c.id[0] >= 0; if (on !== c.on || hi !== c.hi) { c.on = on; c.hi = hi; this._set(c, on, hi); } } }
   /** Light versions everywhere while a mirror image is drawn; call again with false afterwards. */
   coarse(yes) { for (let i = 0; i < this.chunks.length; i++) { const c = this.chunks[i]; if (c.on && c.hi && c.id[1] >= 0) this._set(c, true, !yes); } }
 }
