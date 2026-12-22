@@ -72,12 +72,17 @@ export const STREAM = [[-9, -141], [-26, -133], [-41, -121], [-47.5, -106], [-55
 export const CRACKS = [
   { pts: [[6.5, 0], [8, -5], [11.5, -8.5], [12, -14], [15.5, -19], [21, -21]], w: 0.95, heat: 1 }, { pts: [[11.5, -8.5], [16, -8], [19, -11.5], [24, -11]], w: 0.55, heat: 0.8 }, { pts: [[4.5, -31], [8, -35], [11, -39.5], [17.5, -40]], w: 0.8, heat: 1 },
   { pts: [[36, -110], [43, -115], [47, -122], [44, -130]], w: 0.8, heat: 1 }, { pts: [[58, -100], [62, -94], [69, -95]], w: 0.7, heat: 0.9 }, { pts: [[-40, -127], [-33, -130], [-27, -138], [-17, -141]], w: 0.7, heat: 0.9 },
-  { pts: [[-72, -189.5], [-63, -194], [-57, -199], [-49, -202], [-39, -199]], w: 1.1, heat: 1 }, { pts: [[40, -224], [47, -231], [56, -235], [67, -229]], w: 1.2, heat: 1 }, { pts: [[-22, -226], [-14, -230], [-4, -232], [6, -228]], w: 1.1, heat: 1 }, { pts: [[78, -211], [83, -221], [81, -233]], w: 1.1, heat: 1 },
-  { pts: [[-34, -271], [-20, -275], [-9, -271]], w: 0.9, heat: 1 }, { pts: [[13, -263], [25, -268], [41, -266], [52, -271]], w: 1, heat: 1 }, { pts: [[-84, -245], [-74, -251], [-66, -249]], w: 0.8, heat: 0.9 }, { pts: [[9, -168], [16, -172], [27, -170]], w: 0.7, heat: 0.8 },
+  { pts: [[-73, -192.5], [-66, -194.5], [-60, -198], [-57, -204], [-58, -211]], w: 1.2, heat: 1 }, { pts: [[40, -224], [47, -231], [56, -235], [67, -229]], w: 1.4, heat: 1 }, { pts: [[-22, -226], [-14, -230], [-4, -232], [6, -228]], w: 1.35, heat: 1 }, { pts: [[78, -211], [83, -221], [81, -233]], w: 1.35, heat: 1 },
+  { pts: [[-34, -271], [-20, -275], [-9, -271]], w: 1.5, heat: 1 }, { pts: [[13, -263], [25, -268], [41, -266], [52, -271]], w: 1.5, heat: 1 }, { pts: [[-84, -245], [-74, -251], [-66, -249]], w: 1.3, heat: 1 }, { pts: [[9, -168], [16, -172], [27, -170]], w: 0.7, heat: 0.8 },
   { pts: [[-53, -311], [-44, -315], [-35, -313]], w: 0.8, heat: 1 }, { pts: [[8, -343], [15, -346], [25, -344]], w: 0.8, heat: 1 }, { pts: [[-48, -329], [-39, -331], [-31, -328]], w: 0.7, heat: 0.9 },
 ];
 /** Where the land drops away to the misty lowland in the north-east (0..1). The herd walks down there. */
 export const ledge = (x, z) => smoothstep(35, 50, x) * smoothstep(-26, -42, z) * smoothstep(-136, -122, z);
+/** Where the clearing opens toward Landfall (0..1). */ const mouth = (x, z) => smoothstep(-74, -66, z) * smoothstep(19, 12, Math.abs(x - 1));
+/** The misty clearing between the two ways through Old Growth (0..1). Nobody can walk there; the herd does, straight ahead of the start. e = southEdge. */
+export const vale = (x, z, e) => smoothstep(2.6 - 2.3 * mouth(x, z), 6.5 - 2.5 * mouth(x, z), e) * smoothstep(38, 30, Math.abs(x + 2)) * smoothstep(-57, -62, z) * smoothstep(-99, -94, z);
+/** Where the bank is low and open, round the clearing and along the ledge (0..1): the invisible fence and the floor end at the path there, not halfway up the bank. */
+export const lowBank = (x, z) => Math.max(ledge(x, z), smoothstep(41, 37, Math.abs(x + 2)) * smoothstep(-55, -58, z) * smoothstep(-102, -99, z));
 /** Hidden side pockets of the south: narrow way in, small clearing at the end. [entrance, clearing, clearing radius, half width of the way in = 2.3]. */
 export const POCKETS = [[[26, 6], [47, 13], 4.6, 3.3], [[-60, -96], [-82, -106], 4.4], [[56, -112], [66, -127], 4.2], [[-88, -196], [-102, -193], 3.8], [[-60, -327], [-81, -329], 4.4]];
 /** Distance to a polyline and position along it: writes PL.d, PL.s (metres), PL.len. */
@@ -113,7 +118,7 @@ export function southY(x, z, fine = true) {
   if (z < -40 && z > -150) { const env = smoothstep(-46, -68, z) * smoothstep(-144, -122, z); h += env * lerp(-3.6, 4.2, smoothstep(-42, 40, x)); }
   // rolling ground
   if (z > -284) h += 0.55 * fbm3(x * 0.055, 1.5, z * 0.055, 3) * (z < -150 ? 1.25 : 1) * smoothstep(-286, -276, z);
-  if (z > -34) { const d = Math.hypot(x, z + 1); h += 1.5 * Math.exp(-(((d - 14.5) / 3.6) ** 2)) * (0.55 + 0.6 * noise3(x * 0.16, 4, z * 0.16)) - 2.3 * smoothstep(13, 3, d); const w = z < -8 ? polyline(STREAM, x, z) : 9; if (w < 7) h -= 1.35 * Math.max(0, Math.exp(-(((d - 14.5) / 3.6) ** 2)) * (0.55 + 0.6 * noise3(x * 0.16, 4, z * 0.16))) * smoothstep(7, 2.5, w); } // the impact; the stream has cut through its rim
+  if (z > -34) { const d = Math.hypot(x, z + 1); h += 1.5 * Math.exp(-(((d - 14.5) / 3.6) ** 2)) * (0.55 + 0.6 * noise3(x * 0.16, 4, z * 0.16)) * (1 - 0.95 * smoothstep(8, 2.5, Math.abs(x - 0.5)) * smoothstep(1, -7, z)) - 1.9 * smoothstep(15, 2, d); const w = z < -8 ? polyline(STREAM, x, z) : 9; if (w < 7) h -= 1.35 * Math.max(0, Math.exp(-(((d - 14.5) / 3.6) ** 2)) * (0.55 + 0.6 * noise3(x * 0.16, 4, z * 0.16))) * smoothstep(7, 2.5, w); } // the impact; the stream has cut through its rim
   if (z > -90 || (z < -250 && x < -60)) for (const p of POOLS) { const d = Math.hypot(x - p[0], z - p[1]) + 1.2 * noise3(x * 0.3, 2, z * 0.3); if (d < p[2] + 3) h -= 1.7 * smoothstep(p[2] + 2.5, p[2] - 2.6, d); }
   if (z < -150 && z > -286) {
     for (const c of CRATERS) { const dx = x - c[0], dz = z - c[1], q = dx * dx + dz * dz, R = c[2]; if (q > R * R * 3.2) continue; const d = Math.sqrt(q) / R; h += d < 1 ? -c[3] * (1 - d * d) : 0; h += c[3] * 0.32 * Math.exp(-(((d - 1.12) / 0.22) ** 2)); }
@@ -130,6 +135,7 @@ export function southY(x, z, fine = true) {
     if (z < -286) H = lerp(H, 13, smoothstep(-288, -296, z)); let up = H * (1 - Math.exp(-d / (z < -290 ? 3.2 : 3.4))) * (0.8 + 0.35 * noise3(x * 0.09, 8, z * 0.09)) + big * smoothstep(6, 46, d);
     if (z < -288) { const inner = x > 4 && z < GORGE.south + 2 && z > GORGE.north - 2; if (inner) up *= smoothstep(26, 60, x); up *= smoothstep(-352, -344, z) * 0.6 + 0.4; }
     h += lerp(up, -13 * smoothstep(0.5, 11, d) + big * smoothstep(30, 90, d) * 0.6 + 9.5 * smoothstep(24, 58, d), open); }
+  if (e > 0.5 && z < -56 && z > -100 && x > -40 && x < 36) { const v = vale(x, z, e); if (v > 0) h = lerp(h, -5.4 + 0.5 * noise3(x * 0.07, 5, z * 0.07), v); h += (1.1 - 0.9 * mouth(x, z)) * Math.exp(-(((e - 3.4) / 1.5) ** 2)) * smoothstep(38, 30, Math.abs(x + 2)) * smoothstep(-57, -60, z); } // a low lip, then the herd's clearing
   if (fine) h += 0.05 * noise3(x * 0.9, 2, z * 0.9) + 0.03 * noise3(x * 2.1, 5, z * 2.1);
   const seam = smoothstep(-343, -349.5, z) * smoothstep(40, 30, Math.abs(x)); return lerp(h, 0, seam);
 }

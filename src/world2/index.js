@@ -7,9 +7,10 @@ import { damp } from '../core/util.js';
 import { createContext } from './kit.js';
 import { MOODS } from './moods.js';
 import { createRain } from './rain.js';
-import { createSkyline, FAR_HALF_SHOWS } from './skyline.js';
+import { createSkyline, FAR_HALF_SHOWS, FRONT_SHOWS } from './skyline.js';
 import { buildSouth } from './south/index.js';
 import { loadFlora } from './flora/index.js';
+import { AIR } from './flora/falls.js';
 import { surfaceSouth } from './south/marks.js';
 import { ZONES, GATES, BOUNDS, START, southY } from './plan.js';
 const V = THREE.Vector3;
@@ -22,6 +23,7 @@ export async function buildWorld(E, onProgress = () => {}) {
   await loadFlora(ctx); lap('flora'); await buildSouth(ctx, (k) => onProgress(k * 0.5)); lap('south');
   let keep = null; const mods = import.meta.glob('./keep/index.js'); try { if (mods['./keep/index.js']) keep = (await mods['./keep/index.js']()).buildKeep; } catch (e) { console.warn('keep not available', e.message); }
   const K = keep ? await keep(ctx, (k) => onProgress(0.5 + k * 0.35)) : null; lap('keep');
+  if (K?.B?.M?.cull) { const M = K.B.M, cull = M.cull.bind(M); let ask = null; const near = (k) => k !== 'hallx' && ask(k); M.cull = (p, vis, far) => { ask = vis; cull(p, p.z > FAR_HALF_SHOWS ? near : vis, far); }; } // the pyramid's outside is a silhouette until then
   await ctx.flora.finish(); await ctx.tick(true); lap('flora2'); ctx.batch.finish(); await ctx.tick(true); lap('batch'); ctx.props.finish(); await ctx.tick(true); lap('props'); ctx.fires.finish(); onProgress(0.9); const collision = ctx.col.build(); K?.bind?.(collision); await ctx.tick(true); lap('collision');
 
   // zones that no half has filled in yet still exist, so the game can run
@@ -49,8 +51,12 @@ export async function buildWorld(E, onProgress = () => {}) {
       under = indoor(p.x, p.z) && p.y < 11;
       ease(0.7, dt); if (cur.rain > 0.3 && (nextBolt -= dt) <= 0) { nextBolt = 11 + Math.random() * 19; bolt = 0.0001; world.onThunder?.(0.4 + Math.random() * 0.6); } if (bolt > 0) { bolt += dt; flash = bolt < 0.09 ? 0.9 : bolt < 0.15 ? 0.2 : bolt < 0.24 ? 0.7 : Math.max(0, 0.7 - (bolt - 0.24) * 1.9); if (bolt > 0.7) { bolt = 0; flash = 0; } } apply();
       E.camera.getWorldDirection(fwd); fwd.y = 0; if (fwd.lengthSq() > 1e-4) fwd.normalize(); sh.copy(p).addScaledVector(fwd, 17); lights.follow(sh); skyline.update(p);
-      ctx.batch.cull(p, p.z > FAR_HALF_SHOWS ? -440 : -1e9); ctx.props.update(p); ctx.fires.update(dt, time, p); for (const f of ctx.updates) f(dt, time, p);
+      ctx.batch.cull(p, p.z > FAR_HALF_SHOWS ? -440 : -1e9); ctx.props.update(p); ctx.fires.update(dt, time, p); for (const f of ctx.updates) f(dt, time, p); world.thrift?.(p); AIR.uLight.value.multiplyScalar(0.5); /* bright mist must not turn spray into white paint */
     },
   };
-  world.setMoodNow('landfall'); world.update(0.016, 0, world.start.pos); times.total = Math.round(performance.now() - t0); onProgress(1); return world;
+  // Layers, not `visible`: the owners of these meshes switch `visible` themselves.
+  const soft = [], north = [], c0 = new V(); root.traverse((o) => { if (!o.isMesh) return; if (o.name === 'flora:static wood' || /^floraCrust/.test(o.name)) { o.geometry.computeBoundingSphere(); soft.push({ o, x: o.geometry.boundingSphere.center.x, z: o.geometry.boundingSphere.center.z, r: o.geometry.boundingSphere.radius, wood: o.name[5] === ':', far: o.name[5] === ':' ? 52 : 34 }); return; } for (let q = o; q; q = q.parent) if (q === skyline.root) return; if (/^keep:|lava falls/.test(o.name)) { north.push({ o, z: o.name[0] === 'k' ? -352 : -431 }); return; } if (o.isBatchedMesh || o.isInstancedMesh || /^flora:/.test(o.name) || !o.geometry.attributes.position) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); o.updateWorldMatrix(true, false); c0.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld); if (c0.z < -352) north.push({ o, z: c0.z + Math.min(20, o.geometry.boundingSphere.radius) }); });
+  let sx = 1e9, sz = 1e9; const thrift = (p) => { if ((p.x - sx) ** 2 + (p.z - sz) ** 2 < 4) return; sx = p.x; sz = p.z; for (let i = 0; i < soft.length; i++) { const s = soft[i]; const d = Math.hypot(s.x - p.x, s.z - p.z) - s.r; if (s.wood) s.o.castShadow = d < 14; s.o.layers.mask = d < s.far ? 1 : 0; } // thin crust and roots: a few pixels from there on
+    const far = p.z > FAR_HALF_SHOWS, front = p.z > FRONT_SHOWS; for (let i = 0; i < north.length; i++) north[i].o.layers.mask = front || (far && north[i].z < -425) ? 0 : 1; };
+  world.thrift = thrift; world.setMoodNow('landfall'); world.update(0.016, 0, world.start.pos); times.total = Math.round(performance.now() - t0); onProgress(1); return world;
 }
