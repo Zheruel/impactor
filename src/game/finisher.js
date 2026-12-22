@@ -25,7 +25,7 @@ export class Finisher {
     if (this.mark(0.16, 1)) { P.shake(0.25); P.kickV -= 0.8; g.hitstop(0.03); g.fx.blood(at, out, 0.7); }
     for (const [i, q] of (F.gun?.[v] || []).entries()) if (this.mark(q, 16 << i)) { g.audio.sfx('finGun', { pos: at }); g.fx.light(at, [4, 1.7, 0.5], 90, 0.1, 18); g.fx.blood(at, _d.copy(out).negate().setY(0.4), 4); P.shake(0.5); P.kickV += 2.5; g.hitstop(0.05); }
     if (this.mark(0.5, 2)) { g.audio.sfx('finHit', { pos: at }); g.fx.blood(at, _d.copy(out).setY(0.3), 3.5); P.shake(e.heavy ? 0.8 : 0.55); P.fovKick = -7; g.hitstop(e.heavy ? 0.11 : 0.07); g.bloody(0.35); e.rig.gore?.blood(0.6); }
-    const early = e.rig.finish?.early; if (early && early.v === v && this.mark(early.t ?? 0.5, 8)) { if (e.rig.gore?.regions[early.region] && !e.rig.gore.cut.has(early.region)) e.tear(early.region, _d.copy(out).setY(0.5).normalize(), 6); g.fx.blood(at, out, 3); }
+    const early = e.rig.finish?.early?.[v]; if (early && this.mark(early.t ?? 0.5, 8)) { if (e.rig.gore?.regions[early.region] && !e.rig.gore.cut.has(early.region)) e.tear(early.region, _d.copy(out).setY(0.5).normalize(), 6); g.fx.blood(at, out, 3); }
     if (this.mark(0.72, 4)) { g.audio.sfx('finRip', { pos: at }); P.shake(0.5); P.kickV += 1.4; g.hitstop(0.05); g.slowmo(0.4, 0.22); g.bloody(0.6); this.tear(v, out); g.fx.blood(at, UP, 4);
       if (F.blast?.[v]) e.damage(9999, { dir: _d.copy(out).negate().clone(), point: at, type: 'execute' }); }
     if (t < 1) return false; if (!e.dead) { if (e.heavy && e.hp > e.maxHp * 0.35 && e.type === 'behemoth') e.gored(); else e.damage(99999, { dir: _d.copy(out).negate().clone(), point: at, type: 'finish' }); }
