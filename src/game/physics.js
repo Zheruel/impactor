@@ -24,6 +24,8 @@ export class Physics {
     if (grounded && vel.y < 0) vel.y = 0;
     return { grounded, wall };
   }
+  /** Is there a steep face of the level between two points? Ignores gates. */
+  wallBetween(x0, y0, z0, x1, y1, z1) { _d.set(x1 - x0, y1 - y0, z1 - z0); const L = _d.length(); _ray.origin.set(x0, y0, z0); _ray.direction.copy(_d).divideScalar(L); const h = this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, L); return !!h && Math.abs(h.face.normal.y) < 0.6; }
   /** First hit along a ray: { dist, point, normal } or null. Includes closed gates. Reuses nothing: safe to keep. */
   raycast(o, d, max = 200) {
     _ray.origin.copy(o); _ray.direction.copy(d); let h = this.bvh.raycastFirst(_ray, THREE.DoubleSide, 0, max), out = null;
