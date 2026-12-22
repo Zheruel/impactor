@@ -20,31 +20,34 @@ export function carve(fn, lo, hi, cell, tint = null) {
 
 /** Joints between the blocks a big carving is built from: 0 on the joint, 1 away from it. */
 const joints = (x, y, z) => { const wy = y + 0.45 * noise3(x * 0.22, 3, z * 0.22), row = Math.floor(wy / 2.9), fy = Math.abs(wy / 2.9 - row - 0.5), q = (Math.abs(z) > 99 ? x : x * 0.8 + z * 0.62) / 3.7 + row * 0.37 + 0.12 * noise3(y * 0.4, row, 1), fx = Math.abs(q - Math.floor(q) - 0.5); return Math.min(smoothstep(0, 0.055, 0.5 - fy), smoothstep(0, 0.045, 0.5 - fx)); };
+/** The mouth: half width and height of the opening, z metres in front of the doorway. A funnel: 15 m wide at the lips, 9.4 m at the throat. */
+export const mouthW = (z) => lerp(4.75, 7.5, smoothstep(0.5, 12, z)), mouthH = (z) => lerp(9.3, 14.2, smoothstep(0.5, 12, z));
+/** Teeth, mirrored: root x, root y, z, tip x, tip y, thickness. Upper row, then lower. */
+export const FANGS = [[1.15, 14.6, 14.3, 1.05, 11.6, 0.62], [3.3, 14.8, 14.5, 3.1, 8.3, 1.08], [5.3, 14.4, 13.8, 4.9, 10.6, 0.8], [7.1, 13.2, 12.2, 6.3, 8.4, 0.92], [7.3, 12.6, 9.7, 6.5, 9.4, 0.7], [6.9, 11.8, 7.2, 6, 8.2, 0.7], [6.1, 10.8, 4.8, 5.4, 8, 0.55],
+  [6.5, 0.4, 16.6, 5.9, 5.6, 1.05], [7.7, 0.6, 14, 7, 4, 0.8], [8, 0.6, 11.4, 7.1, 5, 0.85], [7.8, 0.6, 8.8, 6.9, 3.4, 0.66], [7.2, 0.6, 6.4, 6.3, 4, 0.66], [6.4, 0.5, 4.2, 5.7, 2.6, 0.5]];
 /**
- * The Gate Beast. Origin: middle of the doorway on the floor, +z looks out at the visitor. Opening 9.4 m wide, 9.3 m high, straight through.
+ * The Gate Beast. Origin: middle of the doorway on the floor, +z looks out at the visitor. Jaws wide open, the road runs in between them.
  * Broad flat skull, two pairs of brow ridges, deep eye pits, four nose slits, a fan of back-swept plates, cheeks that run down into jaw bars beside the road.
  */
 export function beastHead(x0, y, z) {
-  const x = Math.abs(x0); if (x > 15 || y > 28 || z > 19 || z < -9) return Math.max(x - 14, y - 27, z - 18, -8 - z);
-  const f = clamp(z / 14.5, -0.3, 1.1); let d = ell(x, y, z, 0, 11.2, 0.5, 11, 7.4, 8.2);
-  { const w = lerp(8.6, 5.9, f), t = lerp(17.2, 13.1, f) - 0.05 * x * x * lerp(0.5, 1, f), b = 8.6; d = smin(d, rbox(x, y, z, 0, (t + b) / 2, 7.2, w, (t - b) / 2, 7.4, 2.1), 1.6); }
-  d = smin(d, ell(x, y, z, 2.5, 13.1, 13, 2.7, 1.5, 2.2), 1.1); // nose
-  d = smin(d, cap(x, y, z, 3.1, 14.6, 11.2, 7.4, 18.4, 3.6, 0.85, 1.35), 0.9); d = smin(d, cap(x, y, z, 7.4, 18.4, 3.6, 10.6, 17.4, -1.5, 1.35, 1.6), 0.9); // outer brow
-  d = smin(d, cap(x, y, z, 0.9, 14.4, 12.4, 1.9, 19.4, 1.5, 0.6, 1.15), 0.8); // inner ridge
-  for (let i = 0; i < 4; i++) { const a = 1.6 + i * 2.75, h = 24.6 - i * 1.9; d = smin(d, cap(x, y, z, a, 17.6 - i * 0.7, 1.5 - i * 0.6, a * 1.22, h, -5.2 - i * 0.3, 1.45, 0.35), 0.7); } // plates
-  d = smin(d, cap(x, y, z, 10, 11.4, 1, 9.2, 1.2, 3.2, 3, 2.5), 1.6); d = smin(d, cap(x, y, z, 9, 0.9, 2.5, 6.9, 0.7, 14.2, 2.1, 1.45), 1.4); d = smin(d, cap(x, y, z, 7, 0.6, 14, 5.9, 0.4, 16.2, 1.45, 0.7), 0.8); // cheek, jaw bar
-  d = smin(d, cap(x, y, z, 9.6, 8.6, 6, 7.2, 8.9, 13.6, 1.15, 0.8), 0.9); // lip roll
-  d = smax(d, -ell(x, y, z, 8.8, 14.9, 6.8, 2.1, 1.5, 2.1), 0.7); d = smin(d, ell(x, y, z, 7.5, 14.5, 6.3, 1.25, 0.95, 1.25), 0.3); // eye pit and the ball in it
-  for (const [a, b] of [[1.5, 13.7], [3.3, 13.5]]) d = smax(d, -ell(x, y, z, a, b, 15.2, 0.42, 0.8, 1.6), 0.3);
-  d += 0.09 * Math.sin(z * 2.1 + Math.abs(noise3(x * 0.5, y * 0.5, 2)) * 3) * smoothstep(12, 15, y) * smoothstep(-1, 4, z); // folded hide on the snout
-  if (y > 14) { const q = noise3(x * 0.75, y * 0.75, z * 0.75); d -= 0.16 * smoothstep(0.05, 0.35, Math.abs(q)); } // plated crown
-  d = smax(d, -rbox(x, y, z, 0, 3.2, 4, 4.75, 6.1, 22, 2.6), 0.9); // the way in
-  const T = [[1.05, 9.7, 13.4, 0.9, 7.2, 0.62], [2.7, 9.7, 13.2, 2.6, 6.5, 0.74], [4.35, 9.6, 12.2, 4.1, 7.3, 0.6], [5, 9.5, 9.6, 4.6, 7.6, 0.55], [5.05, 9.5, 7.1, 4.55, 7.2, 0.58], [5.05, 9.4, 4.5, 4.6, 7.7, 0.5]]; for (const t of T) d = Math.min(d, cap(x, y, z, t[0], t[1], t[2], t[3], t[4], t[2] + 0.25, t[5], 0.08));
-  for (const t of [[5.7, 14.6, 3.3, 0.72], [5.6, 11.9, 2.6, 0.62], [5.4, 9.2, 2.9, 0.66], [5.3, 6.6, 2.2, 0.55]]) d = Math.min(d, cap(x, y, z, t[0], 0.6, t[1], t[0] - 0.75, t[2], t[1] + 0.2, t[3], 0.08));
+  const x = Math.abs(x0); if (x > 17 || y > 33 || z > 20 || z < -9) return Math.max(x - 16, y - 32, z - 19, -8 - z);
+  const f = clamp(z / 14.5, -0.3, 1.1); let d = ell(x, y, z, 0, 14.6, 0.5, 13, 9.6, 8.6);
+  { const w = lerp(10.4, 7.9, f), t = lerp(23, 18.4, f) - 0.045 * x * x * lerp(0.5, 1, f), b = 10; d = smin(d, rbox(x, y, z, 0, (t + b) / 2, 7.4, w, (t - b) / 2, 7.6, 2.4), 1.8); }
+  d = smin(d, ell(x, y, z, 3, 18.2, 13.4, 3.1, 1.8, 2.4), 1.2); // nose
+  d = smin(d, cap(x, y, z, 3.6, 20, 11, 8.6, 24.2, 3.6, 1, 1.6), 1); d = smin(d, cap(x, y, z, 8.6, 24.2, 3.6, 12.4, 23, -1.5, 1.6, 1.9), 1); // outer brow
+  d = smin(d, cap(x, y, z, 1.1, 19.6, 12.4, 2.2, 25.4, 1.5, 0.7, 1.35), 0.9); // inner ridge
+  for (let i = 0; i < 4; i++) { const a = 1.9 + i * 3.1, h = 31.4 - i * 2.2; d = smin(d, cap(x, y, z, a, 23.4 - i * 0.8, 1.5 - i * 0.6, a * 1.24, h, -5.2 - i * 0.3, 1.7, 0.4), 0.8); } // plates
+  d = smin(d, cap(x, y, z, 11.9, 15, 1, 11, 1.4, 3.2, 3.3, 3), 1.8); d = smin(d, cap(x, y, z, 10.8, 1, 2.5, 9.3, 0.8, 14, 2.5, 1.9), 1.6); d = smin(d, cap(x, y, z, 9.2, 0.7, 14, 6.7, 0.5, 17.4, 1.8, 1), 0.9); // cheek, jaw bar
+  d = smin(d, cap(x, y, z, 11.6, 12, 5, 8.6, 14.2, 13.6, 1.4, 1), 1); // lip roll
+  d = smax(d, -ell(x, y, z, 10.3, 20, 6.6, 2.5, 1.7, 2.4), 0.8); d = smin(d, ell(x, y, z, 9, 19.6, 6.2, 1.5, 1.1, 1.4), 0.3); // eye pit and the ball in it
+  for (const [a, b] of [[1.8, 18.8], [3.9, 18.6]]) d = smax(d, -ell(x, y, z, a, b, 15.6, 0.5, 0.95, 1.8), 0.3);
+  d += 0.1 * Math.sin(z * 2.1 + Math.abs(noise3(x * 0.5, y * 0.5, 2)) * 3) * smoothstep(16, 19, y) * smoothstep(-1, 4, z); // folded hide on the snout
+  if (y > 18) { const q = noise3(x * 0.65, y * 0.65, z * 0.65); d -= 0.2 * smoothstep(0.05, 0.35, Math.abs(q)); } // plated crown
+  { const w = mouthW(z), h = mouthH(z); d = smax(d, -rbox(x, y, z, 0, h / 2 - 1.5, 4, w, h / 2 + 1.5, 22, 3), 0.9); } // the way in
   const J = joints(x0, y, z); d += 0.16 * (1 - J); d += 0.12 * noise3(x0 * 0.45, y * 0.45, z * 0.45) + 0.05 * noise3(x0 * 1.4, y * 1.4, z * 1.4); { const c = noise3(x0 * 0.3 + 7, y * 0.3, z * 0.3); if (c > 0.42) d += (c - 0.42) * 1.6; } // broken pieces
   return d;
 }
-export const beastTint = (x, y, z, ao) => ao * (0.35 + 0.65 * joints(x, y, z)) * (0.92 + 0.22 * noise3(x * 0.35, y * 0.35, z * 0.35));
+export const beastTint = (x, y, z, ao) => ao * (0.4 + 0.6 * joints(x, y, z)) * (0.98 + 0.24 * noise3(x * 0.35, y * 0.35, z * 0.35));
 
 // ------------------------------------------------------------------------------------------------ flat figures: distance in panel units, y 0..1, x around 0
 const c2 = (x, y, ax, ay, bx, by, ra, rb) => cap(x, y, 0, ax, ay, 0, bx, by, 0, ra, rb), ring = (x, y, cx, cy, r, w) => Math.abs(Math.hypot(x - cx, y - cy) - r) - w;

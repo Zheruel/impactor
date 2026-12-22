@@ -2,7 +2,7 @@
 //   cold: skylight and sun bounce that reaches this point (amount + main direction)   warm: torch and brazier light, with real occlusion   sun: whether the key light reaches it.
 // lit(material) makes any painted() / kit material use it instead of the open sky, so interiors are truly dark, doorways glow and shafts bounce.
 import * as THREE from 'three';
-import { G } from '../../render/materials.js';
+import { G, SUN_DIR } from '../../render/materials.js';
 export const VOL = { x: -72, y: -8, z: -690, nx: 90, ny: 21, nz: 215, cell: 1.6, cold: 3, warm: 12 };
 /** Mean cold radiance under the open storm sky. */
 export const REF = 0.18;
@@ -13,6 +13,19 @@ export const K = {
   uCold: { value: new THREE.Color(0.86, 0.98, 1.18) }, uWarm: { value: new THREE.Color(1, 0.49, 0.19) }, uColdK: { value: 1.6 }, uWarmK: { value: 0.92 }, uCamSky: { value: 1 }, uFlick: { value: 1 },
 };
 export const volume = { a: null, b: null, sun: null, ready: false };
+/** Final touch on the baked light, done once at load. Stronger fire in the crater and the hall; the sky wells over the hall's nave (x, z, half axes, power) get the cold light and sun they would have without the storeys above. */
+const WELLS = [[1, -454.4, 4.6, 5.4, 1], [0, -494, 9, 11.5, 1.1]];
+function grade(bytes) {
+  const { nx, ny, nz, cell } = VOL, n = nx * ny * nz, S = SUN_DIR, step = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (let k = 0; k < nz; k++) { const z = VOL.z + (k + 0.5) * cell; if (z > -432) break; if (z > -592 && z < -512) continue; for (let j = 0; j < ny; j++) { const y = VOL.y + (j + 0.5) * cell; for (let i = 0; i < nx; i++) {
+    const x = VOL.x + (i + 0.5) * cell, o = i + nx * (j + ny * k), A = o * 4, B = (n + o) * 4; if (z < -592) { const R = Math.hypot(x, z + 640), q = step(50, 40, R) * (0.35 + 0.65 * step(-630, -662, z)); if (q > 0) bytes[B] = Math.min(255, bytes[B] * Math.sqrt(1 + 2.1 * q)); continue; }
+    if (Math.abs(x) > 37 || y < -0.8) continue; bytes[B] = Math.min(255, bytes[B] * 1.22); if (Math.abs(x) > 15.6 || z < -508 || z > -434 || y > 24.5 || (Math.abs(x) > 8.6 && y > 12.4)) continue;
+    let c = (bytes[A] / 255) ** 2 * VOL.cold, dx = ((bytes[A + 1] - 127.5) / 127.5) * c, dy = ((bytes[A + 2] - 127.5) / 127.5) * c, dz = ((bytes[A + 3] - 127.5) / 127.5) * c; const t = (24.5 - y) / S.y;
+    for (const [wx, wz, a, b, p] of WELLS) { const X = wx - x, Y = 25.5 - y, Z = wz - z, l = Math.hypot(X, Y, Z), add = ((0.85 * p * Math.pow(Y / l, 1.6) * a * b) / (a * b + 0.3 * l * l)) * (Math.abs(x) > 8.6 ? 0.35 : 1); c += add; dx += (X / l) * add * 0.75; dy += (Y / l) * add * 0.75; dz += (Z / l) * add * 0.75; if (Math.abs(x) < 8.6 && Math.hypot((x + S.x * t - wx) / a, (z + S.z * t - wz) / b) < 0.95) bytes[n * 8 + o] = 255; }
+    bytes[A] = Math.min(255, Math.sqrt(c / VOL.cold) * 255); bytes[A + 1] = 127.5 + (127.5 * dx) / c; bytes[A + 2] = 127.5 + (127.5 * dy) / c; bytes[A + 3] = 127.5 + (127.5 * dz) / c;
+  } } }
+  return bytes;
+}
 /** Raw volume layout: nx*ny*nz * RGBA8 (cold), then the same for warm light, then R8 sun visibility. */
 export function setVolume(bytes) {
   const n = VOL.nx * VOL.ny * VOL.nz, a = bytes.subarray(0, n * 4), b = bytes.subarray(n * 4, n * 8), c = bytes.subarray(n * 8, n * 9); volume.a = a; volume.b = b; volume.sun = c; volume.ready = true;
@@ -20,7 +33,7 @@ export function setVolume(bytes) {
 }
 export async function loadVolume() {
   if (volume.ready) return true;
-  try { const r = await fetch(`${import.meta.env?.BASE_URL ?? './'}tex/keep/light.bin`); if (!r.ok || (r.headers.get('content-type') || '').includes('html')) throw new Error(r.status); let buf = new Uint8Array(await r.arrayBuffer()); if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (buf.length < VOL.nx * VOL.ny * VOL.nz * 9) throw new Error('size'); setVolume(buf); return true; } catch (e) { console.warn('keep: no baked light', e.message); const n = VOL.nx * VOL.ny * VOL.nz, d = new Uint8Array(n * 9).fill(128); for (let i = 0; i < n; i++) { d[i * 4] = Math.sqrt(REF / VOL.cold) * 255; d[n * 8 + i] = 255; d[(n + i) * 4] = 0; } setVolume(d); volume.ready = false; return false; }
+  try { const r = await fetch(`${import.meta.env?.BASE_URL ?? './'}tex/keep/light.bin`); if (!r.ok || (r.headers.get('content-type') || '').includes('html')) throw new Error(r.status); let buf = new Uint8Array(await r.arrayBuffer()); if (buf[0] === 0x1f && buf[1] === 0x8b) buf = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (buf.length < VOL.nx * VOL.ny * VOL.nz * 9) throw new Error('size'); setVolume(grade(buf)); return true; } catch (e) { console.warn('keep: no baked light', e.message); const n = VOL.nx * VOL.ny * VOL.nz, d = new Uint8Array(n * 9).fill(128); for (let i = 0; i < n; i++) { d[i * 4] = Math.sqrt(REF / VOL.cold) * 255; d[n * 8 + i] = 255; d[(n + i) * 4] = 0; } setVolume(d); volume.ready = false; return false; }
 }
 /** Light at a point, for anything drawn with other materials (enemies, arms): { cold 0..1 (1 = open sky), warm, sun }. Writes into out, allocates nothing. */
 export function lightAt(p, out) {
