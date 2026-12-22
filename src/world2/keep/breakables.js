@@ -1,17 +1,16 @@
 // Monoliths of the crater that shatter. Same interface as the old src/world/breakables.js: { kind, pos, radius, height, hp, maxHp, broken, break(), restore() }.
 import * as THREE from 'three';
 import { Mason } from './stone.js';
-import { mat4 } from '../kit.js';
-import { rng, TAU, clamp, smoothstep } from '../../core/util.js';
+import { column } from './temple.js';
+import { rng, TAU } from '../../core/util.js';
 import { PILLARS, C } from './layout.js';
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 export class Pillars {
   constructor(B, ctx) {
     this.items = []; this.live = false; const N = this.N = 200, r = rng(909); this.ctx = ctx;
     for (const q of PILLARS) {
-      const grp = new THREE.Group(), stump = new THREE.Group(), n0 = ctx.col.n; ctx.col.cyl(q.x, C.y - 0.2, q.z, q.r + 0.1, q.h + 0.2, 10); const n1 = ctx.col.n, W = q.r * 2.05, lean = [r.range(-0.05, 0.05), r.range(-0.05, 0.05)], ry = r.range(-0.6, 0.6), cut = q.h > 7 ? [0.52, 0.83, 1] : [0.64, 1]; for (const [g, top] of [[grp, 0], [stump, 1]]) {
-        const M = new Mason(ctx); M.zone = 'p'; M.paint = B.paintThrone; const st = (y, h, w, k) => M.box(mat4(q.x + (y + h / 2) * lean[1], C.y + y + h / 2, q.z - (y + h / 2) * lean[0], -lean[0], ry + k * 0.11, -lean[1]), w, h, w * 0.76, { mat: k & 1 ? 'stoneD' : 'stoneM', tone: 0.42, bevel: 0.3, rough: 0.16, step: 0.55, chips: 0.8, chip: 3, foot: k ? undefined : C.y - 0.1, r: rng(Math.round(q.x * 7 + q.z * 3) + k), warp: (p) => { const t = p[1] / h + 0.5; p[0] *= 1 - 0.1 * t; p[2] *= 1 - 0.1 * t; if (!top && k === cut.length - 1) p[1] -= smoothstep(0.35, 1, t) * h * (0.1 + 0.32 * clamp(0.5 + (p[0] / w) * Math.cos(q.x) + (p[2] / w) * Math.sin(q.x))); } });
-        if (!top) cut.forEach((c, k) => { const y = k ? cut[k - 1] * q.h - 0.04 : -0.4; st(y, c * q.h - y, W * (1 - 0.1 * k), k); }); else { st(-0.4, 1.5, W, 0); M.box(mat4(q.x + 0.3, C.y + 1.15, q.z, 0.3, ry, 0.25), W * 0.7, 0.9, W * 0.62, { mat: 'stoneD', tone: 0.42, bevel: 0.15, chips: 0.9, chip: 2.4 }); }
+      const grp = new THREE.Group(), stump = new THREE.Group(), n0 = ctx.col.n; ctx.col.cyl(q.x, C.y - 0.2, q.z, q.r + 0.1, q.h + 0.2, 10); const n1 = ctx.col.n, W = q.r * 2.05, lean = [r.range(-0.05, 0.05), r.range(-0.05, 0.05)], ry = r.range(-0.6, 0.6); for (const [g, top] of [[grp, 0], [stump, 1]]) {
+        const M = new Mason(ctx); M.zone = 'p'; M.paint = B.paintThrone; if (!top) column(M, q.x, C.y, q.z, W * 1.12, q.h, { ry, lean, d: 0.8, mat: 'stoneD', seed: q.x * 3 + q.z, tone: 0.44, blunt: 0.6 }); else { column(M, q.x, C.y, q.z, W * 1.12, 1.7, { ry, d: 0.8, mat: 'stoneD', seed: q.x * 3 + q.z, tone: 0.4, blunt: 0.55 }); for (let i = 0; i < 3; i++) column(M, q.x + Math.cos(i * 2.2) * W * 0.7, C.y - 0.1, q.z + Math.sin(i * 2.2) * W * 0.7, 1, 0.8, { ry: i, lean: [0.4 * Math.cos(i * 5), 0.4], mat: 'stoneD', seed: i + q.x, sink: 0.2, tone: 0.4 }); }
         M.finish(g, ctx.mats); M.cull({ x: q.x, z: q.z }, () => true); g.userData.M = M; ctx.root.add(g); } stump.visible = false;
       const o = { kind: 'pillar', pos: new THREE.Vector3(q.x, C.y, q.z), radius: q.r, height: q.h, hp: 320, maxHp: 320, broken: false, size: 1, grp, stump, range: [n0, n1 - n0], break: () => this.shatter(o), restore: () => this.restore(o) }; this.items.push(o);
       const pr = new THREE.Mesh(new THREE.CylinderGeometry(q.r - 0.05, q.r - 0.05, q.h, 10), B.shadowMat); pr.position.set(q.x, C.y + q.h / 2, q.z); pr.castShadow = true; grp.add(pr);
