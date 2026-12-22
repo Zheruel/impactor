@@ -9,7 +9,7 @@ import { TREE, PLANT } from './sizes.js';
 import { treeCollision } from './collide.js';
 import { loadTextures, leafMaterial, woodMaterial, depthMaterial, W, SKYL, measureSky } from './mats.js';
 import { Geo, add3, curve, norm3, p3, cross3 } from './geo.js';
-import { growTree, PROTO } from './grow.js';
+import { growTree, PROTO, sprig, strand } from './grow.js';
 import { growPlant, SPEC } from './plants.js';
 import { Trees, Plants, Statics } from './pool.js';
 import { buildFlesh, crackMaterial, Cracks } from './hell.js';
@@ -21,7 +21,7 @@ const hash = (x, z) => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
 
 export async function loadFlora(ctx) {
   if (ctx.flora) return ctx.flora; const { E, root } = ctx, tex = (measureSky(E.renderer, E.env || E.scene.environment), await loadTextures(E)), protos = new Map(), models = new Map(), trees = new Trees(root), plants = new Plants(root), stat = new Statics(root), cracks = new Cracks(root), air = new Air(), rocks = new Batcher(root, ctx.mats), water = { p: [], n: [], u: [], f: [], i: [] }, fire = { p: [], n: [], u: [], f: [], i: [] };
-  ctx.mats.def('floraCrust', () => painted({ tex: 'char', scale: 0.42, color: 0x544a42, bump: 1.1, wet: 0.1, rough: 1 }));
+  ctx.mats.def('floraCrust', () => painted({ tex: 'soil', scale: 0.5, color: 0x6e5d4e, bump: 1.6, wet: 0.12, rough: 1 }));
   const own = []; // index ranges of the kit's own collision, which is not ground
   let n = 0, built = false, gust = 0, calm = 0, slab = new Shape(); const sheets = [], times = {}, nearest = { x: 0, z: 0 };
   const proto = (kind, seed) => { const L = PROTO[kind], s = L[Math.abs(Math.floor(seed)) % L.length], k = `${kind}${s}`; if (!protos.has(k)) { const t = performance.now(); protos.set(k, growTree(kind, s)); times[k] = Math.round(performance.now() - t); } return protos.get(k); };
@@ -46,10 +46,12 @@ export async function loadFlora(ctx) {
     /** to: a point, or a number of metres to hang straight down. leaves 0..1. r: thickness. */
     vine(a, b, { sag = 0.6, leaves = 0.5, corrupt = 0, r = 0.03, seed = ++n } = {}) {
       a = p3(a); const hang = typeof b === 'number', q = rng(seed * 3 + 1); if (hang) b = [a[0] + q.range(-0.06, 0.06) * b, a[1] - b, a[2] + q.range(-0.06, 0.06) * b]; b = p3(b); const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), pts = [], wob = Math.min(0.4, L * 0.04); for (let i = 0; i <= 9; i++) { const t = i / 9, k = Math.sin(t * Math.PI) * wob; pts.push([a[0] + (b[0] - a[0]) * t + q.range(-1, 1) * k, a[1] + (b[1] - a[1]) * t - (hang ? 0 : sag * 4 * t * (1 - t)), a[2] + (b[2] - a[2]) * t + q.range(-1, 1) * k]); }
-      const sw = hang ? (t) => t * t * Math.min(0.7, L * 0.07) : (t) => Math.sin(t * Math.PI) * Math.min(0.4, L * 0.03), g = new Geo(true); g.corrupt = corrupt; g.tube(pts, [r * 1.2, r, r * (hang ? 0.4 : 1.1)], { sides: r > 0.08 ? 6 : 4, segs: Math.min(24, Math.max(6, Math.round(L * 1.4))), shape: r > 0.06 ? (u, t) => 1 + 0.2 * Math.sin(t * L * 5 + u) : null, col: () => [0.6, corrupt > 0.4 ? 0 : 0.42, corrupt > 0.75 ? 0.8 : 0], sway: sw }); stat.add('wood', g, 85);
-      if (leaves > 0) { const f = new Geo(true); f.corrupt = corrupt; const c = Math.round(L * leaves * 1.7); for (let i = 0; i < c; i++) { const t0 = q() * 0.92, d = Math.min(0.99, t0 + 1.1 / L), side = norm3([q.range(-1, 1), 0, q.range(-1, 1)]); f.blade('creeper', [curve(pts, d), curve(pts, (d + t0) / 2), curve(pts, t0)], q.range(0.26, 0.44), { segs: 2, wide: false, side, light: 0.62, rnd: q(), flut: 0.7, mirror: q() < 0.5, sway: (t) => sw(d + (t0 - d) * t) }); }
-        // moss that hangs from thick lianas
-        if (!hang && r > 0.04) for (let i = 0; i < L * leaves * 0.6; i++) { const p = curve(pts, 0.04 + 0.92 * q()), l = q.range(0.5, 1.7), a = q() * 6.283; f.blade('beard', [p, [p[0], p[1] - l * 0.5, p[2]], [p[0], p[1] - l, p[2]]], l * 0.27, { segs: 1, wide: false, side: [Math.cos(a), 0, Math.sin(a)], light: 0.7, light0: 0.5, rnd: q(), flut: 0.8, sway: () => sw(0.5) }); }
+      const sw = hang ? (t) => t * t * Math.min(0.7, L * 0.07) : (t) => Math.sin(t * Math.PI) * Math.min(0.4, L * 0.03), g = new Geo(true); g.corrupt = corrupt; // a hanging liana thins out and drops thinner runners of uneven length
+      if (hang && L > 1.5) for (let i = 0; i < (r > 0.05 ? 3 : 2); i++) { const t0 = q.range(0, 0.45), l = L * q.range(0.18, 0.75), p = curve(pts, t0), d = [q.range(-0.35, 0.35), q.range(-0.35, 0.35)], Q = [p, [p[0] + d[0] * 0.7, p[1] - l * 0.3, p[2] + d[1] * 0.7], [p[0] + d[0] * 1.2, p[1] - l * 0.68, p[2] + d[1]], [p[0] + d[0], p[1] - l, p[2] + d[1] * 1.3]]; g.tube(Q, [r * 0.55, r * 0.4, r * 0.08], { sides: 3, segs: Math.max(4, Math.round(l * 1.2)), col: () => [0.55, corrupt > 0.4 ? 0 : 0.4, corrupt > 0.75 ? 0.8 : 0], sway: (t) => sw(Math.min(1, t0 + (t * l) / L)) }); }
+      g.tube(pts, hang ? (t) => r * (1.25 - 1.1 * t ** 1.5) * (1 + 0.25 * Math.sin(t * L * 2.3 + seed)) : [r * 1.2, r, r * 1.1], { sides: r > 0.08 ? 6 : 4, segs: Math.min(24, Math.max(6, Math.round(L * 1.4))), shape: r > 0.06 ? (u, t) => 1 + 0.2 * Math.sin(t * L * 5 + u) : null, col: () => [0.6, corrupt > 0.4 ? 0 : 0.42, corrupt > 0.75 ? 0.8 : 0], sway: sw }); stat.add('wood', g, 85);
+      if (leaves > 0) { const f = new Geo(true); f.corrupt = corrupt; const c = Math.round(L * leaves * 4), gap = q() * 9; for (let i = 0; i < c; i++) { const t = 0.02 + 0.95 * q(); if (noise(t * L * 0.7 + gap, seed * 1.7) + 0.35 < q() * 0.9) continue; const a = q() * 6.283; sprig(f, q, curve(pts, t), [Math.cos(a), 0, Math.sin(a)], q.range(0.13, 0.4), 0.7, () => sw(t)); }
+        // tresses of moss, longest where the liana hangs lowest
+        for (let i = 0; i < L * leaves * (hang ? 0.6 : 1.4); i++) { const t = hang ? 0.85 * q() ** 1.4 : 0.04 + 0.92 * q(); strand(f, q, curve(pts, t), q.range(0.25, 1.1) + (q() < 0.2 ? q.range(0.4, 1.2) : 0), 2, 0.95, 1, () => sw(t)); }
         stat.add('leaf', f, 60); }
     },
     /** Big roots over ground or stone. radii: number or list along the root. forks: side roots. collide: solid. */
@@ -80,11 +82,11 @@ export async function loadFlora(ctx) {
     async finish() { if (built) return; built = true; const t = performance.now(), mk = (leaf) => { const mat = leaf ? leafMaterial('STATIC', { flut: 0.035, loss: 0.5 }) : woodMaterial('STATIC'); return { mat, dep: depthMaterial('STATIC', leaf, mat) }; };
       const sample = flora.ground || groundSampler(ctx.col, trees.list, own); times.ground = Math.round(performance.now() - t); const imp = bakeImpostors(E, root, protos, new Set(trees.list.filter((o) => o.corrupt > 0.6).map((o) => o.proto))); times.far = Math.round(performance.now() - t) - times.ground; trees.finish(imp, sample); plants.finish(); stat.finish({ wood: mk(false), leaf: mk(true) }); if (slab.count) rocks.add(slab.done(), 'floraCrust', null, { far: 110, shadow: false }); rocks.finish(); const cm = crackMaterial(tex.lava); cracks.finish(cm); fogged.push(cm);
       if (water.i.length) { const m = fallsMaterial(tex.fall, tex.lava, false); const o = sheetMesh(water, m, 3); o.frustumCulled = false; o.name = 'flora:falls'; root.add(o); fogged.push(m); } if (fire.i.length) { const m = fallsMaterial(tex.fall, tex.lava, true); const o = sheetMesh(fire, m, 3); o.frustumCulled = false; o.name = 'flora:lava falls'; root.add(o); fogged.push(m); } const am = air.finish(root); if (am) fogged.push(am.material); times.finish = Math.round(performance.now() - t); flora.update(0, 0, E.camera.position, true); },
-    /** Runs by itself through ctx.onUpdate. Allocates nothing. */
+    /** Runs by itself through ctx.onUpdate. Allocates about 8 KB per call while the view moves. */
     update(dt, time, p, force = false) { if (!built) return; const ei = E.scene.environmentIntensity; calm = calm ? calm + (ei - calm) * Math.min(1, dt * 0.8) : ei; if (calm > 0 && ei > calm * 1.25) gust = Math.max(gust, 0.9); gust = Math.max(0, gust - dt * 0.28); const v = W.uWind.value; v.z = 0.75 + 0.25 * Math.sin(time * 0.13) + 0.2 * G.uRain.value; SKYL.uEnv.value = ei; v.w += (gust - v.w) * Math.min(1, dt * 1.6);
       const f = E.scene.fog, c = f?.color; if (c) { AIR.uLight.value.setRGB(c.r * 5 + 0.05, c.g * 5 + 0.055, c.b * 5 + 0.06); for (let i = 0; i < fogged.length; i++) { const u = fogged[i].uniforms; if (u.uLight && u.uLight !== AIR.uLight) u.uLight.value.copy(AIR.uLight.value); } }
-      trees.update(p, force); plants.update(p, E.camera, force); stat.update(p); rocks.cull(p); },
+      trees.update(p, force, dt); plants.update(p, E.camera, force); stat.update(p); rocks.cull(p); },
     stats: () => ({ tris: Object.fromEntries([...protos].map(([k, p]) => [k, [...p.wood, ...(p.leaf || []), ...(p.flesh || [])].map((g) => g.index.count / 3)])), trees: trees.n || 0, plants: plants.count, protos: protos.size, models: models.size, statics: stat.meshes.length, times }),
-    set quality(k) { plants.scale = 0.6 + 0.4 * k; trees.lod = [20 * k, 42 * k, 74 * k]; plants.pos.set(1e9, 0, 0); }, trees, plants,
+    set quality(k) { plants.scale = 0.6 + 0.4 * k; trees.lod = [20 * k, 40 * k, 72 * k]; trees.last.set(1e9, 0, 0); plants.pos.set(1e9, 0, 0); }, trees, plants,
   }; const fogged = []; ctx.onUpdate((dt, time, p) => flora.update(dt, time, p)); ctx.flora = flora; return flora;
 }

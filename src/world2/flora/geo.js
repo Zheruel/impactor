@@ -2,7 +2,10 @@
 //   wood  aC = tone, moss, flesh, bone        uv = around, along (metres * 0.36)
 //   leaf  aC = light (inner shade), random, flutter / droop, own wilt      uv = atlas
 import * as THREE from 'three';
-import { RECT } from './atlas.js';
+import { RECT as BASE } from './atlas.js';
+/** Cuts of larger pictures: single tresses of the hanging moss, short sprigs of the creeper. */
+const cutOf = (n, u, v, w, h) => { const [a, b, c, d] = BASE[n]; return [a + c * u, b + d * v, c * w, d * h]; };
+const RECT = { ...BASE, tressA: cutOf('beard', 0.03, 0.17, 0.19, 0.8), tressB: cutOf('beard', 0.24, 0.17, 0.17, 0.82), tressC: cutOf('beard', 0.56, 0.17, 0.17, 0.8), tressD: cutOf('beard', 0.74, 0.17, 0.2, 0.8), sprigA: cutOf('creeper', 0, 0.78, 1, 0.215), sprigB: cutOf('creeper', 0, 0.44, 1, 0.2) };
 const V = THREE.Vector3, P = new V(), T = new V(), N = new V(), B = new V(), D = new V(), F = new V(), Q = new THREE.Quaternion(), UP = new V(0, 1, 0), RT = new V(1, 0, 0);
 export const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const add3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];

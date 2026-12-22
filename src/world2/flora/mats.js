@@ -94,7 +94,7 @@ function worldAlpha(m) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.O
 export function leafMaterial(mode, { stiff = 0.012, flut = 0.03, droop = 0.8, loss = 0.25 } = {}) {
   const u = { uStiff: { value: stiff }, uFl: { value: flut }, uDroop: { value: droop }, uLoss: { value: loss } }, m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaToCoverage: true });
   worldAlpha(m);
-  setup(m, u, 'leaf', ['LEAF', mode], (f) => f.replace('#include <common>', `#include <common>\n${FPARS} uniform sampler2D tLA, tLN; uniform float uSat, uTrans, uLoss; vec4 lN; float lT; vec3 lTC; ${ALPHA}`)
+  setup(m, u, 'leaf', ['LEAF', mode], (f) => f.replace('#include <common>', `#include <common>\n${FPARS} uniform sampler2D tLA, tLN, tMA; uniform float uSat, uTrans, uLoss; vec4 lN; float lT; vec3 lTC; ${ALPHA}`)
     .replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>\n${TBN}
       uniform vec3 uUp, uDn; uniform float uEnv; float lR;
       // cheap leaf light: diffuse, light through the blade, one wet highlight
@@ -112,21 +112,25 @@ export function leafMaterial(mode, { stiff = 0.012, flut = 0.03, droop = 0.8, lo
 #ifdef BATCH
  { vec2 e = vL*vec2(96.,144.); vec2 i = floor(e + sin(e.yx*1.7)*.6); float h = fract(sin(dot(i, vec2(12.9898,78.233)) + vC.y*17.)*43758.5453); tx.a *= step(.08 + .5*smoothstep(.25,.9,vI.x), h) ; }
 #endif
- diffuseColor.a = soft ? clamp(tx.a*1.7 + (ign()-.5)*.6 - .22, 0., 1.) : leafA(vL, tx.a); if (vI.w < .999) diffuseColor.a *= clamp(vI.w*1.3 + (ign()-.5)*.3 - .15, 0., 1.); if (diffuseColor.a < .04) discard;
+ if (soft) { vec4 gn = textureLod(tMA, vW.xz*.23, 3.5); float e = dot(textureLod(tMA, vW.xz*.9, 2.).rgb + gn.rgb, LU)/.0329 - 2.; tx.a *= clamp(1. + e*1.5, .0, 1.5); tx.rgb *= .75 + .5*clamp(e + .5, 0., 1.); } diffuseColor.a = soft ? clamp(tx.a*1.5 + (ign()-.5)*.7 - .3, 0., 1.) : leafA(vL, tx.a); if (vI.w < .999) diffuseColor.a *= clamp(vI.w*1.3 + (ign()-.5)*.3 - .15, 0., 1.); if (diffuseColor.a < .04) discard;
 #ifndef IMP
  lN = texture2D(tLN, vL);
 #endif
       { float n = sin(vW.x*1.7+vC.y*9.)*sin(vW.y*2.1)*sin(vW.z*1.9+vC.y*5.), own = vC.w*.5, c = vI.x + own + (n*NK + (vC.y-.5)*.3)*smoothstep(0.,.25,vI.x)*(1.-smoothstep(.8,1.,vI.x)), l = dot(tx.rgb, LU);
         // green differs from plant to plant and from leaf to leaf: blue-green in the shade, a few fresh yellow ones
         float hp = fract(vI.y*7.31), hl = fract(vC.y*13.7 + vI.y*3.1), hue = clamp(hp*.55 + hl*.45, 0., 1.);
-        vec3 g = mix(vec3(l), tx.rgb, uSat)*mix(vec3(.70,.90,.92), vec3(1.30,1.06,.62), hue*hue)*(.72 + .34*fract(vI.y*5.13) + .30*hl);
+        vec3 g = mix(vec3(l), tx.rgb, uSat)*mix(vec3(.78,.91,.84), vec3(1.16,1.0,.70), hue*hue)*(.76 + .30*fract(vI.y*5.13) + .20*hl);
         vec3 wilt = vec3(.98,.76,.30)*l, burnt = mix(vec3(.50,.31,.17), vec3(.44,.17,.13), step(.72, hl))*l, coal = vec3(.17,.118,.098)*l + .0018;
 #ifdef IMP
  g *= .62; if (lN.a < .25) { c = 0.; g = mix(g, vec3(l)*.55, smoothstep(.15,.7,vI.x)); }
 #endif
         if (dead) { g = tx.rgb*(.34 + .5*hl); c = max(0., vI.x - .35)*1.5; wilt = burnt = g*.6; }
         g = mix(g, wilt, smoothstep(.1,.4,c)); g = mix(g, burnt, smoothstep(.32,.6,c)); g = mix(g, coal, smoothstep(.66,.95,c)*(1.-own*.6));
-        float ao = vC.x, oc = clamp(ao,0.,1.); diffuseColor.rgb = g*mix(.30,1.,oc)*max(1.,ao)*mix(1.,.80,uRain); lT = lN.a*(1.-.8*smoothstep(.2,.6,c))*oc*oc*uTrans; lTC = pow(max(g,0.),vec3(.82))*vec3(1.05,1.42,.42); }`)
+        float ao = vC.x, oc = clamp(ao,0.,1.); diffuseColor.rgb = g*mix(.30,1.,oc)*max(1.,ao)*mix(1.,.80,uRain); lT = lN.a*(1.-.8*smoothstep(.2,.6,c))*oc*oc*uTrans;
+#ifdef BATCH
+ lT *= .55; diffuseColor.rgb *= .9;
+#endif
+ lTC = pow(max(g,0.),vec3(.82))*vec3(1.02,1.30,.46); }`)
     .replace('#include <specularmap_fragment>', 'float specularStrength = 1.; lR = clamp(lN.b*mix(1.,.68,uRain*smoothstep(-.3,.6,vWN.y)) + smoothstep(.3,.8,vI.x)*.12 + lMip*.07, .16, 1.);')
     .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); { vec3 e = normalize(vViewPosition); if (dot(normal, e) < 0.) normal = -normal; } vec3 nonPerturbedNormal = normal;')
     .replace('#include <normal_fragment_maps>', mode === 'BATCH' ? 'if (lMip < 2.5) normal = bump(normal, vL, (lN.xy*2.-1.)*.9);' : 'normal = bump(normal, vL, (lN.xy*2.-1.)*vec2(1.,1.)*.9);')
@@ -138,7 +142,7 @@ export function leafMaterial(mode, { stiff = 0.012, flut = 0.03, droop = 0.8, lo
 export function woodMaterial(mode, { stiff = 0.00022, glow = 0 } = {}) {
   const u = { uStiff: { value: stiff }, uFl: { value: 0 }, uDroop: { value: 0 }, uLoss: { value: 0 }, uEmb: { value: glow } };
   const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  return setup(m, u, 'wood', ['WOOD', mode], (f) => f.replace('#include <common>', `#include <common>\n${FPARS} uniform sampler2D tTA, tTN, tMA, tMN, tFA, tFN; uniform float uEmb; vec2 wN; float wR, wF, wE, wM;`)
+  return setup(m, u, 'wood', ['WOOD', mode], (f) => f.replace('#include <common>', `#include <common>\n${FPARS} uniform sampler2D tTA, tTN, tMA, tMN, tFA, tFN; uniform vec3 uUp, uDn; uniform float uEmb, uEnv; vec2 wN; float wR, wF, wE, wM, wK;`)
     .replace('#include <normal_pars_fragment>', `#include <normal_pars_fragment>\n${TBN}`)
     .replace('#include <color_fragment>', /* glsl */`if (vI.w < .999 && ign() >= vI.w) discard; { float c = clamp(vI.x,0.,1.), has = step(.001, vC.y); const float ML = .0329, BL = .158, FL = .0372;
       // slow noise from the blurred moss tile: n1 in the world, n2 along the bark
@@ -146,23 +150,27 @@ export function woodMaterial(mode, { stiff = 0.00022, glow = 0 } = {}) {
       // two layers of bark, one turned by 90 degrees, so no stripe or repeat shows
       vec2 r2 = vec2(vL.y*.71+.3, vL.x); vec3 b1 = texture2D(tTA, vL).rgb, b2 = texture2D(tTA, r2).rgb, m1 = texture2D(tTN, vL).xyz, m2 = texture2D(tTN, r2).xyz; float mk = smoothstep(-.12,.12, dot(b2-b1,LU) + (n1-1.)*.35);
       vec3 ba = mix(b1, b2, mk), bn = mix(m1, m2.yxz, mk); float bl = dot(ba,LU), big = dot(texture2D(tTA, vL*vec2(1.,.27)+vec2(0.,.4), 1.).rgb,LU)/BL, rel = clamp(bl/BL*mix(.45,1.5,smoothstep(.6,1.35,big)), .08, 2.4), up = smoothstep(-.2,.95,vWN.y);
-      ba *= mix(vec3(.24,.20,.155), vec3(.52,.46,.365), clamp(n3*.8-.3+(n2-1.)*.4,0.,1.)); // dark wet wood to pale lichen grey
-      vec2 mu = vL*3.; vec3 ma = texture2D(tMA, mu).rgb, mn = texture2D(tMN, mu).xyz; float ml = dot(ma,LU)/ML, side = .5+.5*dot(vWN.xz, vec2(-.62,.78));
-      wM = smoothstep(.34,.62, vC.y*(.36+.60*side) + up*.40*has + (n1-1.)*.55*has + (n2-1.)*.40*has + (ml-1.)*.05 - (rel-1.)*.16 - c*2.2);
-      vec3 mc = ma*mix(vec3(2.2,2.05,2.5), vec3(3.7,2.7,2.1), clamp(n2*.7-.2,0.,1.))*(.55+.75*up)*mix(.45,1.45,smoothstep(.65,1.35,n1*.5+n2*.5));
-      vec3 col = ba*vC.x*mix(.22,1.3,smoothstep(.25,1.35,rel)); float k = smoothstep(.12,.72,c); vec3 ch = vec3(.0205,.0158,.0138)*(.05+pow(min(rel,1.7),2.4)*1.05); col = mix(col, ch*vC.x, k); col = mix(col, mc*min(1.45,vC.x*1.15), wM);
-      wR = mix(mix(bn.z*.95, .92, wM), clamp(.72-.24*rel,.34,.8), k*(1.-wM)); float fine = 1./(1.+dot(fwidth(vL),vec2(1.))*90.); wN = mix((bn.xy*2.-1.)*(1.7+k*.7)*fine, (mn.xy*2.-1.)*1.5, wM);
+      // long furrows and plates, large enough to read from 40 m
+      vec2 uM = vL*vec2(.52,.17) + vec2(.13,.4) + (n1-1.)*.05; vec3 mb = texture2D(tTN, uM).xyz; float mg = dot(texture2D(tTA, uM).rgb,LU)/BL; rel = clamp(rel*mix(.42,1.28,smoothstep(.5,1.15,mg)), .08, 2.4);
+      float dk = smoothstep(18.,60.,length(vViewPosition)); rel = pow(rel, 1. + .7*dk)*(1.-.22*dk); // far bark: darker, with more contrast, so the furrows survive the haze
+      ba *= mix(vec3(.27,.225,.17), vec3(.56,.49,.39), clamp(n3*.8-.3+(n2-1.)*.4,0.,1.)); // dark wet wood to pale lichen grey
+      vec3 an = abs(vWN), wx = dFdx(vW), wy = dFdy(vW); bool ty = an.y > .62, tx = an.x > an.z; vec2 mu = (ty ? vW.xz : tx ? vW.zy : vW.xy)*1.08, mx = (ty ? wx.xz : tx ? wx.zy : wx.xy)*1.08, my = (ty ? wy.xz : tx ? wy.zy : wy.xy)*1.08; vec3 ma = textureGrad(tMA, mu, mx, my).rgb, mn = textureGrad(tMN, mu, mx, my).xyz; float ml = dot(ma,LU)/ML, side = .5+.5*dot(vWN.xz, vec2(-.62,.78));
+      wM = smoothstep(.34,.62, vC.y*(.46+.52*side) + up*.40*has + (n1-1.)*.55*has + (n2-1.)*.40*has + (ml-1.)*.05 - (rel-1.)*.12 - c*2.2);
+      vec3 mc = ma*mix(vec3(1.75,1.5,1.9), vec3(2.6,1.95,1.75), clamp(n2*.7-.2,0.,1.))*(.55+.75*up)*mix(.45,1.45,smoothstep(.65,1.35,n1*.5+n2*.5));
+      vec3 col = ba*vC.x*mix(.22,1.3,smoothstep(.25,1.35,rel)); float k = smoothstep(.12,.72,c); vec3 ch = vec3(.0205,.0158,.0138)*(.05+pow(min(rel,1.7),2.4)*1.05); ch += vec3(.030,.027,.025)*smoothstep(.45,1.,up)*smoothstep(.85,1.3,vC.x)*smoothstep(.5,1.4,rel); col = mix(col, ch*vC.x, k); col = mix(col, mc*min(1.45,vC.x*1.15), wM);
+      float fine = 1./(1.+dot(fwidth(vL),vec2(1.))*90.); wR = mix(mix(mix(.95, bn.z*.95, fine), .92, wM), clamp(.80-.18*rel,.52,.9), k*(1.-wM)); wN = mix((bn.xy*2.-1.)*(1.7+k*.7)*fine, (mn.xy*2.-1.)*1.5, wM) + (mb.xy*2.-1.)*vec2(1.5,.7)*(1.-.45*wM); wK = k*(1.-wM);
       // raw muscle: fibres, pale tendons, dark veins
       vec2 fu = vL*mix(3.,1.,step(.5,vC.z)); vec3 fa = texture2D(tFA, fu).rgb, fn = texture2D(tFN, fu).xyz; float fk = dot(fa,LU)/FL, vein = dot(texture2D(tMA, fu*vec2(1.,.45)+.2, 2.5).rgb,LU)/ML; vein = 1.-smoothstep(.015,.075,abs(vein-1.02));
-      float grow = smoothstep(.55,1.,c)*smoothstep(1.14,1.5, n1*.7+n2*.5+(1.-rel)*.15);
-      wF = max(smoothstep(.3,.7,vC.z), grow*.9); vec3 fc = fa*mix(vec3(2.3,.30,.26), vec3(1.05,.46,.34), smoothstep(1.4,3.2,fk))*mix(.5,1.1,clamp(n2*.8-.1,0.,1.)); fc = mix(fc, vec3(.030,.004,.012), vein*.75); fc *= mix(1., .45, smoothstep(.8,1.,c)*.5*(1.-vC.z)); col = mix(col, fc*mix(vC.x,1.,.3), wF); wN = mix(wN, (fn.xy*2.-1.)*1.9, wF); wR = mix(wR, clamp(.14+.46*fn.z+.05*(1.-min(fk,1.)),.18,.55), wF);
+      float grow = smoothstep(.55,1.,c)*smoothstep(1.24,1.42, n1*.7+n2*.5+(1.-rel)*.2)*.85;
+      wF = max(smoothstep(.3,.7,vC.z), grow*.9); vec3 fc = fa*mix(vec3(1.7,.13,.11), vec3(1.5,.47,.36), smoothstep(1.2,2.9,fk))*mix(.32,1.2,clamp(n2*.95-.25,0.,1.))*mix(.4,1.2,smoothstep(.5,1.15,vC.x))*mix(.35,1.45,smoothstep(.35,1.7,fk)); fc = mix(fc, vec3(.022,.003,.008), vein*.8); fc *= mix(1., .45, smoothstep(.8,1.,c)*.5*(1.-vC.z)); col = mix(col, fc*mix(vC.x,1.,.3), wF); wN = mix(wN, (fn.xy*2.-1.)*1.9, wF); wR = mix(wR, clamp(.14+.46*fn.z+.05*(1.-min(fk,1.)),.18,.55), wF);
       if (vC.w > .3) { float t = smoothstep(.55,.98,vC.w); col = mix(vec3(.085,.022,.014), vec3(.34,.285,.20), t)*(.55+.55*min(rel,1.4)); wN = (bn.xy*2.-1.)*.5; wR = .34; }
-      float wet = uRain*(.45+.55*up); col *= mix(1., mix(.62,.85,wM), wet*(1.-wF)); wR = mix(wR, min(wR, mix(.50-.14*k,.85,wM)), wet*.85);
+      float wet = uRain*(.45+.55*up); col *= mix(1., mix(.62,.85,wM), wet*(1.-wF)); wR = mix(wR, min(wR, mix(mix(.72,.50-.14*k,fine),.85,wM)), wet*.85);
       wE = uEmb*max(vI.z, 0.)*smoothstep(.42,.10,rel)*smoothstep(.75,1.25,n1+.3*sin(uTime*.7+vW.y*.8+n2*6.)*.4)*smoothstep(1.,.1,vHt*.07); diffuseColor.rgb = col; }`)
     .replace('#include <map_fragment>', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(wR, .14, 1.);')
     .replace('#include <normal_fragment_maps>', 'normal = bump(normal, vL, wN);')
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(5.5,1.25,.14)*wE;')
-    .replace('#include <aomap_fragment>', '{ float a = smoothstep(0.,.75,vC.x); vec3 wd = transpose(mat3(viewMatrix))*normal; float form = smoothstep(-.55,.95,dot(wd, vec3(-.45,.62,-.42)) + .35*wd.y); reflectedLight.indirectDiffuse *= a*mix(.4,1.55,form); reflectedLight.indirectSpecular *= a*a; float nv = saturate(dot(normal, normalize(vViewPosition))); { float e = mix(.1, 1., smoothstep(.05,.5,nv)); reflectedLight.indirectSpecular *= e; reflectedLight.directSpecular *= e; reflectedLight.directDiffuse *= mix(.45, 1., smoothstep(.0,.35,nv)); } reflectedLight.indirectDiffuse += diffuseColor.rgb*wM*pow(1.-nv,2.)*.35*a; reflectedLight.indirectSpecular *= mix(.4,.65,wF); reflectedLight.directSpecular *= mix(.6,1.,wF); }'));
+    .replace('#include <aomap_fragment>', `{ float a = smoothstep(0.,.75,vC.x); vec3 wd = transpose(mat3(viewMatrix))*normal; float form = smoothstep(-.55,.95,dot(wd, vec3(-.45,.62,-.42)) + .35*wd.y); reflectedLight.indirectDiffuse *= a*mix(.62,1.75,form); reflectedLight.indirectDiffuse += diffuseColor.rgb*(uUp*vec3(.75,1.,.68) + uDn)*uEnv*a*.42; reflectedLight.indirectSpecular *= a*a; float nv = saturate(dot(normal, normalize(vViewPosition))); { float e = mix(.1, 1., smoothstep(.05,.5,nv)); reflectedLight.indirectSpecular *= e; reflectedLight.directSpecular *= e; reflectedLight.directDiffuse *= mix(.45, 1., smoothstep(.0,.35,nv)); } reflectedLight.indirectDiffuse += diffuseColor.rgb*wM*pow(1.-nv,2.)*.5*a; reflectedLight.indirectDiffuse += uUp*uEnv*a*(wK*.085*pow(1.-nv,3.)); // burnt edges stay readable against the dark
+      if (wF > .01) { vec3 r = transpose(mat3(viewMatrix))*reflect(-normalize(vViewPosition), normalize(mix(nonPerturbedNormal, normal, .28))); float g = max(dot(r, vec3(-.36,.80,-.48)), 0.); reflectedLight.indirectSpecular += uUp*uEnv*wF*a*(pow(g, 50.)*1.7 + pow(g, 9.)*.3); } reflectedLight.indirectSpecular *= mix(.4,.65,wF); reflectedLight.directSpecular *= mix(.6,.55,wF)*(1.-.6*wK); }`));
 }
 export function depthMaterial(mode, leaf, src) { const u = src.userData.u, m = new THREE.MeshDepthMaterial({ side: leaf ? THREE.DoubleSide : THREE.FrontSide }); m.shadowSide = leaf ? THREE.DoubleSide : THREE.FrontSide;
   return setup(m, u, leaf ? 'leafD' : 'woodD', [leaf ? 'LEAF' : 'WOOD', mode, ...(!leaf && mode === 'BATCH' ? ['DEPTHPASS'] : [])], (f) => (leaf ? f.replace('#include <common>', '#include <common>\n varying vec2 vL; uniform sampler2D tLA;').replace('#include <map_fragment>', 'if (texture2D(tLA, vL).a < .42) discard;') : f)); }
