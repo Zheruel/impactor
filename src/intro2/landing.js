@@ -1,0 +1,22 @@
+// The last seconds belong to the game: he lies in the crater he made, pushes himself up out of the mud, looks north.
+//   import { landing } from './intro2/landing.js';   every frame of state 'intro': if (landing(E, game, t, dt)) -> start playing
+// t: seconds since the film ended (starts at 0). Works without the film too (skipped or never shown). Leaves camera, post and arms the way the game expects them.
+import * as THREE from 'three';
+import { clamp, lerp, keys, smoothstep, noise3 } from '../core/util.js';
+import { getArms } from './arms.js';
+export const LANDING = 3.6; const a = new THREE.Vector3(), b = new THREE.Vector3(); let st = null;
+export function landing(E, game, t, dt) {
+  const s = game.world.start, c = E.camera, p = E.post.p, rig = getArms(E), still = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 0.15 : 1, on = (q) => t >= q && t - dt < q, yaw = s.yaw || 0;
+  if (!st || t <= dt * 1.5) { st = { rng: 0 }; game.player.spawn(s.pos, yaw); game.player.trauma = 0; game.fx.explosion?.(s.pos, 1.6, { quiet: true }); game.fx.smoke?.(s.pos, 8, { spread: 6, size: 2.4, life: 3, up: 1.6, a: 0.16 }); if (!(game.introFrom === 'film')) game.audio.sfx('landHit'); rig.lens.u.uA.value = 0; }
+  const up = keys(t, [0, 0], [1.35, 0.03], [2.1, 0.2], [3.35, 1]), arm = keys(t, [0.5, 0], [1.2, 1]), push = smoothstep(1.35, 2.3, t), out = smoothstep(2.35, 2.95, t), rest = Math.exp(-t * 1.1) * still, fov = game.settings?.fov ?? 90;
+  const br = Math.sin(t * 5.2) * 0.012 * (1 - up) * still; c.fov = lerp(74, fov, smoothstep(1.6, 3.4, t)); c.near = 0.05; c.updateProjectionMatrix(); a.set(s.pos.x + 0.1 * (1 - up), s.pos.y + 0.42 + 1.44 * up + br, s.pos.z + 0.35 * (1 - up)); c.position.copy(a); c.rotation.set(keys(t, [0, -1.02], [1.3, -0.92], [2.2, -0.62], [3.3, 0.02], [LANDING, 0]) + noise3(t * 21, 1) * 0.012 * rest, yaw + keys(t, [0, 0.16], [1.6, 0.1], [2.7, -0.05], [3.6, 0]), keys(t, [0, 0.3], [1.4, 0.22], [2.4, -0.07], [3.3, 0]) + noise3(t * 17, 5) * 0.01 * rest);
+  // black, two slow blinks, then the world
+  p.fade = Math.max(keys(t, [0, 1], [0.35, 1], [0.8, 0.25], [1.0, 0.75], [1.45, 0]), 0); p.radial = 0.5 * Math.exp(-t * 1.6) * still; p.aberration = 0.0015 + 0.009 * Math.exp(-t * 1.5) * still; p.desat = 0.55 * (1 - smoothstep(1.2, 3.4, t)); p.damage = 0.35 * Math.exp(-t * 0.9);
+  if (on(0.05)) { game.audio.duck?.(0.8, 1.6); game.audio.slowmo?.(0.55); } if (on(1.7)) game.audio.slowmo?.(1); if (on(1.25)) game.audio.sfx('step', { vol: 0.5, rate: 0.7 }); if (on(1.75)) game.audio.sfx('introCrust', { vol: 0.3, rate: 1.2 }); if (on(2.75)) { game.audio.sfx('shieldUp', { vol: 0.8 }); } if (on(3.3)) { game.audio.sfx('step', { vol: 0.8, rate: 0.85 }); game.player.trauma = Math.max(game.player.trauma, 0.12); }
+  st.rng += dt; while (st.rng > 0.05) { st.rng -= 0.05; const w = Math.random() * 6.283, r = 1.2 + Math.random() * 5; b.set(s.pos.x + Math.cos(w) * r, s.pos.y + 0.1, s.pos.z + Math.sin(w) * r); if (Math.random() < 0.55) game.fx.smoke?.(b, 1, { spread: 0.4, size: 0.9, life: 2.4, up: 1.5, a: 0.14 }); if (Math.random() < 0.4) game.fx.embers?.(b, 1, { spread: 0.5, up: 1.6, life: 1.8 }); }
+  // his hands: into the mud, down, and out of shot. The weapons come up after, as the game holds them
+  rig.key.intensity = 2.6; rig.fill.intensity = 0.55; rig.hemi.intensity = 0.35; rig.front.color.setHex(0xff8a48); rig.front.intensity = 1.6 * Math.exp(-t * 0.8); rig.frame(c.aspect, 0, br * 0.6 - 0.02 * push * (1 - out), 0, 0, 0, 0); rig.wet(0.8); rig.blood(0.5, 0.4); rig.shield.root.visible = false; const sh = 0.05 * push * (1 - out);
+  if (t < 2.4) { rig.left('lOff', 'mud', arm, { t, hand: 'open', hand2: 'claw' }); rig.bare('hOff', 'hMud', smoothstep(0.75, 1.45, t), { t, hand: 'open', hand2: 'claw' }); if (push > 0) { rig.left('mud', 'push', push, { t, shake: sh, hand: 'claw' }); rig.bare('hMud', 'hPush', push, { t, shake: sh, hand: 'claw' }); } } else { rig.left('push', 'lOff', out, { t, hand: 'claw', hand2: 'fist' }); rig.bare('hPush', 'hOff', out, { t, hand: 'claw', hand2: 'fist' }); }
+  const done = t >= LANDING; E.vmVisible = false; E.cine = { scene: E.scene, camera: c, vm: rig };
+  if (done) { E.cine = null; E.vmVisible = true; game.vm.switchTo?.('gravemaker'); st = null; Object.assign(p, { fade: 0, radial: 0, desat: 0, damage: 0, aberration: 0.0015 }); game.audio.slowmo?.(1); rig.shield.root.visible = true; } void clamp; return done;
+}
