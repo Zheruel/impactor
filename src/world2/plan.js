@@ -1,5 +1,5 @@
-// The march on Ossuary Keep: pure layout data shared by both halves of the level. No three.js, no side effects.
-// SEAM: the keep's front wall stands at z = -350. South terrain ends there at y = 0 with a 9 m wide opening centred on x = 0.
+// The living jungle: pure layout data shared by both halves of the level. No three.js, no side effects.
+// SEAM: the temple's front terrace stands at z = -350. South terrain ends there at y = 0 with a 9 m wide opening centred on x = 0.
 // Everything with z < -350 (and the wall itself, which is 3 m thick and grows from z = -350 toward -Z) belongs to keep/**.
 import { fbm3, noise3, smoothstep, clamp, lerp, rng } from '../core/util.js';
 
@@ -21,34 +21,42 @@ export const GATES = {
 /** Zones in play order. box = [minX, maxX, minZ, maxZ] of the walkable area, y = main floor height, path = centre line [x, z] in walking order. */
 export const ZONES = [
   { key: 'landfall', name: 'Landfall', owner: 'south', box: [-36, 36, -44, 26], y: -8.5, path: [[0, 5], [0, -20], [0, -42]] },
-  { key: 'deadwood', name: 'The Deadwood', owner: 'south', box: [-68, 76, -150, -44], y: -6, path: [[0, -48], [38, -64], [52, -90], [44, -120], [4, -146]], left: [[0, -48], [-36, -64], [-52, -92], [-42, -122], [-4, -146]] },
-  { key: 'trenches', name: 'The Trenches', owner: 'south', box: [-95, 95, -286, -152], y: -4, path: [[0, -152], [0, -186], [0, -238], [0, -284]] },
-  { key: 'gorge', name: 'Broken Span', owner: 'south', box: [-68, 34, -350, -290], y: -2, path: [[0, -290], [0, -300], [0, -340], [0, -349]], left: [[-10, -294], [-58, -306], [-56, -320], [-58, -333], [-14, -345]] },
-  { key: 'ward', name: 'Outer Ward', owner: 'keep', box: [-62, 62, -430, -353], y: 0, path: [[0, -353], [0, -390], [0, -430]] },
-  { key: 'halls', name: 'The Long Nave', owner: 'keep', box: [-34, 34, -510, -432], y: 0, path: [[0, -432], [0, -510]] },
-  { key: 'cistern', name: 'The Drowned Crypt', owner: 'keep', box: [-46, 46, -560, -511], y: -6, path: [[0, -511], [0, -530], [38, -558]] },
-  { key: 'rampart', name: 'The Storm Walk', owner: 'keep', box: [-60, 66, -603, -560], y: 12, path: [[38, -560], [50, -580], [0, -588], [0, -603]] },
-  { key: 'throne', name: "The King's Court", owner: 'keep', box: [-34, 34, -674, -606], y: 12, center: [0, -640], radius: 34, path: [[0, -604], [0, -640]] },
+  { key: 'deadwood', name: 'Old Growth', owner: 'south', box: [-68, 76, -150, -44], y: -6, path: [[0, -48], [38, -64], [52, -90], [44, -120], [4, -146]], left: [[0, -48], [-36, -64], [-52, -92], [-42, -122], [-4, -146]] },
+  { key: 'trenches', name: 'Bone Valley', owner: 'south', box: [-95, 95, -286, -152], y: -4, path: [[0, -152], [0, -186], [0, -238], [0, -284]] },
+  { key: 'gorge', name: 'The Falls', owner: 'south', box: [-68, 34, -350, -290], y: -2, path: [[0, -290], [0, -300], [0, -340], [0, -349]], left: [[-10, -294], [-58, -306], [-56, -320], [-58, -333], [-14, -345]] },
+  { key: 'ward', name: 'The Jaws', owner: 'keep', box: [-62, 62, -430, -353], y: 0, path: [[0, -353], [0, -390], [0, -430]] },
+  { key: 'halls', name: 'The Pillared Hall', owner: 'keep', box: [-34, 34, -510, -432], y: 0, path: [[0, -432], [0, -510]] },
+  { key: 'cistern', name: 'The Drowned Vault', owner: 'keep', box: [-46, 46, -560, -511], y: -6, path: [[0, -511], [0, -530], [38, -558]] },
+  { key: 'rampart', name: 'The Terraces', owner: 'keep', box: [-60, 66, -603, -560], y: 12, path: [[38, -560], [50, -580], [0, -588], [0, -603]] },
+  { key: 'throne', name: 'The Crater', owner: 'keep', box: [-34, 34, -674, -606], y: 12, center: [0, -640], radius: 34, path: [[0, -604], [0, -640]] },
 ];
 export const zone = (k) => ZONES.find((z) => z.key === k);
-/** Skyline of the keep as seen from the march. The far silhouette uses exactly this; build the real masses to match so the swap is invisible.
- *  [x, z, width x, depth z, base y, top y, kind] kind: wall | tower (round) | hall (gabled roof, ridge along z) | broken (jagged top) | spire (tapering). */
+/** Skyline of the temple as seen from the march. The far silhouette uses exactly this; build the real masses to match so the swap is invisible.
+ *  [x, z, width x, depth z, base y, top y, kind] kind:
+ *   step  one tier of the pyramid: a battered box, sides leaning in by 12 percent of its height, worn megalith courses
+ *   stair the great stair up the south face, from z + depth / 2 at base y to z - depth / 2 at top y
+ *   shrine the block on top, two horns of stone with a gap between them
+ *   beast the carved head at the foot of the stair, mouth open
+ *   door  the plain stone doorway of wardIn (9 x 9 m opening at x = 0)
+ *   wall  low cyclopean terrace wall of 2 to 5 m blocks, uneven top, overgrown
+ *   mono  a single leaning monolith
+ *   crag  natural rock with jungle on it
+ *  The temple is a stepped pyramid over the halls (z -432 to -510) and the vault (-511 to -560). Its north steps come down to the terraces (rampart, y = 12, z -560 to -603). No towers, no battlements. */
 export const SKYLINE = [
-  [-62, -351.5, 96, 3, -2, 19, 'wall'], [62, -351.5, 96, 3, -2, 19, 'wall'],
-  [-12.5, -354, 14, 14, -2, 36, 'tower'], [13, -354, 13, 13, -2, 31, 'broken'], [0, -353, 13, 6, 9, 25, 'wall'],
-  [-66, -354, 13, 13, -4, 29, 'broken'], [70, -354, 14, 14, -4, 34, 'tower'], [-109, -354, 12, 12, -8, 25, 'tower'], [110, -354, 12, 12, -8, 21, 'broken'],
-  [0, -471, 38, 78, 0, 47, 'hall'], [-36, -476, 17, 17, 0, 98, 'spire'], [33, -502, 15, 15, 0, 68, 'broken'],
-  [-58, -560, 16, 16, 0, 54, 'tower'], [56, -582, 16, 16, 0, 60, 'tower'],
-  [0, -640, 84, 84, 0, 52, 'broken'],
+  // pyramid: five tiers, stair and shrine, the carved head at the foot of the stair
+  [0, -470.8, 80, 80.4, 0, 13, 'step'], [0, -459, 67, 45, 13, 26, 'step'], [0, -462, 54, 39, 26, 39, 'step'], [0, -463, 41, 30, 39, 51, 'step'], [0, -463.8, 28, 20.5, 51, 62, 'step'],
+  [0, -444.4, 12.4, 26, 13, 62, 'stair'], [0, -461.5, 17, 9, 62, 76, 'shrine'], [0, -425, 26, 25, -1, 25, 'beast'],
+  // the front: a plain stone doorway in a low terrace wall, z = -350 to -360
+  [0, -354, 20, 5, -2, 15, 'door'], [-41, -352, 63, 3.4, -3, 8, 'wall'], [41, -352, 63, 3.4, -3, 7, 'wall'], [-88, -356, 38, 11, -8, 12, 'crag'], [88, -356, 38, 11, -8, 11, 'crag'],
+  [-15, -354, 4.5, 4, 0, 16, 'mono'], [16, -355, 5, 4, 0, 13, 'mono'],
 ];
-
 // ------------------------------------------------------------------------------------------------ south terrain
 const PATHS = {
   gully: [[-4, -46], [-34, -62], [-52, -90], [-44, -122], [-6, -146]], ridge: [[4, -46], [36, -62], [52, -88], [46, -118], [6, -146]],
   link: [[-46, -100], [-16, -105], [10, -93], [40, -94]],
 };
-/** Trenches: polylines on the battlefield. Flat floor half width 2.8, 2.3 m deep, ramped at both ends (5.5 m). */
-export const TRENCH = { half: 2.8, wall: 1.1, depth: 2.3, ramp: 6, lines: [
+/** Herd trails: worn deep into Bone Valley by a hundred thousand years of feet. Flat floor half width 2.8, 2.3 m deep, earth banks, ramped at both ends. */
+export const TRENCH = { half: 2.8, wall: 1.45, depth: 2.3, ramp: 6, lines: [
   [[-80, -188], [-58, -181], [-40, -189], [-15, -183]], [[17, -186], [38, -192], [58, -184], [80, -190]],
   [[-66, -240], [-44, -234], [-26, -241], [-9, -236]], [[14, -240], [34, -234], [56, -243], [76, -237]], [[-42, -196], [-50, -212], [-44, -228]],
 ] };
@@ -58,8 +66,20 @@ export const TOTEMS = [{ kind: 'iron', x: -68, z: -211 }, { kind: 'bone', x: 66,
 /** Shell craters: x, z, radius, depth. */
 export const CRATERS = (() => { const r = rng(41), o = []; for (let i = 0; i < 400 && o.length < 46; i++) { const x = r.range(-90, 90), z = r.range(-281, -156), R = r.range(1.8, 5.2); if (o.some((c) => Math.hypot(c[0] - x, c[1] - z) < c[2] + R + 1.5)) continue; if (TOTEMS.some((t) => Math.hypot(t.x - x, t.z - z) < R + 6)) continue; o.push([x, z, R, R * r.range(0.2, 0.32)]); } return o; })();
 
-/** Hidden side pockets of the south: narrow way in, small clearing at the end. [entrance, clearing, clearing radius]. */
-export const POCKETS = [[[26, 6], [47, 13], 4.6], [[-60, -96], [-82, -106], 4.4], [[56, -112], [66, -127], 4.2], [[-88, -196], [-102, -193], 3.8], [[-60, -327], [-81, -329], 4.4]];
+/** The stream: from the falls in the gully down into the drowned end of Landfall. Ankle deep, walkable. */
+export const STREAM = [[-9, -141], [-26, -133], [-41, -121], [-47.5, -106], [-55, -92], [-49, -78], [-36, -66], [-20, -56], [-9, -50], [-7.5, -41], [-9.5, -31], [-8, -21], [-9, -12], [-8, -4]];
+/** Burning cracks: { pts, w: width, heat }. Everything near them is scorched. */
+export const CRACKS = [
+  { pts: [[6.5, 0], [8, -5], [11.5, -8.5], [12, -14], [15.5, -19], [21, -21]], w: 0.95, heat: 1 }, { pts: [[11.5, -8.5], [16, -8], [19, -11.5], [24, -11]], w: 0.55, heat: 0.8 }, { pts: [[4.5, -31], [8, -35], [11, -39.5], [17.5, -40]], w: 0.8, heat: 1 },
+  { pts: [[36, -110], [43, -115], [47, -122], [44, -130]], w: 0.8, heat: 1 }, { pts: [[58, -100], [62, -94], [69, -95]], w: 0.7, heat: 0.9 }, { pts: [[-40, -127], [-33, -130], [-27, -138], [-17, -141]], w: 0.7, heat: 0.9 },
+  { pts: [[-72, -189.5], [-63, -194], [-57, -199], [-49, -202], [-39, -199]], w: 1.1, heat: 1 }, { pts: [[40, -224], [47, -231], [56, -235], [67, -229]], w: 1.2, heat: 1 }, { pts: [[-22, -226], [-14, -230], [-4, -232], [6, -228]], w: 1.1, heat: 1 }, { pts: [[78, -211], [83, -221], [81, -233]], w: 1.1, heat: 1 },
+  { pts: [[-34, -271], [-20, -275], [-9, -271]], w: 0.9, heat: 1 }, { pts: [[13, -263], [25, -268], [41, -266], [52, -271]], w: 1, heat: 1 }, { pts: [[-84, -245], [-74, -251], [-66, -249]], w: 0.8, heat: 0.9 }, { pts: [[9, -168], [16, -172], [27, -170]], w: 0.7, heat: 0.8 },
+  { pts: [[-53, -311], [-44, -315], [-35, -313]], w: 0.8, heat: 1 }, { pts: [[8, -343], [15, -346], [25, -344]], w: 0.8, heat: 1 }, { pts: [[-48, -329], [-39, -331], [-31, -328]], w: 0.7, heat: 0.9 },
+];
+/** Where the land drops away to the misty lowland in the north-east (0..1). The herd walks down there. */
+export const ledge = (x, z) => smoothstep(35, 50, x) * smoothstep(-26, -42, z) * smoothstep(-136, -122, z);
+/** Hidden side pockets of the south: narrow way in, small clearing at the end. [entrance, clearing, clearing radius, half width of the way in = 2.3]. */
+export const POCKETS = [[[26, 6], [47, 13], 4.6, 3.3], [[-60, -96], [-82, -106], 4.4], [[56, -112], [66, -127], 4.2], [[-88, -196], [-102, -193], 3.8], [[-60, -327], [-81, -329], 4.4]];
 /** Distance to a polyline and position along it: writes PL.d, PL.s (metres), PL.len. */
 export const PL = { d: 0, s: 0, len: 0 };
 export function polyline(L, x, z) { let best = 1e9, bs = 0, acc = 0; for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (l * l)), q = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (q < best) { best = q; bs = acc + t * l; } acc += l; } PL.d = best; PL.s = bs; PL.len = acc; return best; }
@@ -73,7 +93,7 @@ export function southEdge(x, z) {
   if (z < -30 && z > -185) { d = sm(d, polyline(PATHS.gully, x, z) - 8, 4); d = sm(d, Math.hypot(x + 52, z + 92) - 13.5, 4); d = sm(d, polyline(PATHS.ridge, x, z) - 11, 4); d = sm(d, Math.hypot(x - 53, z + 90) - 20, 4); d = sm(d, polyline(PATHS.link, x, z) - 4.6, 3); d = sm(d, Math.hypot(x, z + 147) - 16, 5); }
   if (z < -120 && z > -320) d = sm(d, box(x, z, -95, 95, -285, -153, 16), 4);
   if (z < -270) { d = Math.min(d, box(x, z, -31, 31, -302, -280, 3)); d = Math.min(d, box(x, z, -67, 5, -343, -297, 6)); d = Math.min(d, box(x, z, -31, 31, -380, -337, 3)); }
-  for (const k of POCKETS) { if (Math.abs(z - k[1][1]) > 30) continue; polyline([k[0], k[1]], x, z); d = Math.min(d, sm(PL.d - 2.3, Math.hypot(x - k[1][0], z - k[1][1]) - k[2], 1.5)); }
+  for (const k of POCKETS) { if (Math.abs(z - k[1][1]) > 30) continue; polyline([k[0], k[1]], x, z); d = Math.min(d, sm(PL.d - (k[3] || 2.3), Math.hypot(x - k[1][0], z - k[1][1]) - k[2], 1.5)); }
   return d + w;
 }
 const BASE = [[60, -8], [20, -8.6], [-40, -8.2], [-70, -6.6], [-146, -5], [-200, -4.4], [-262, -3.6], [-284, -2.4], [-300, -2.3], [-338, -0.4], [-345, 0], [-400, 0]];
@@ -93,23 +113,33 @@ export function southY(x, z, fine = true) {
   if (z < -40 && z > -150) { const env = smoothstep(-46, -68, z) * smoothstep(-144, -122, z); h += env * lerp(-3.6, 4.2, smoothstep(-42, 40, x)); }
   // rolling ground
   if (z > -284) h += 0.55 * fbm3(x * 0.055, 1.5, z * 0.055, 3) * (z < -150 ? 1.25 : 1) * smoothstep(-286, -276, z);
-  if (z > -34) { const d = Math.hypot(x, z + 1); h += 1.5 * Math.exp(-(((d - 14.5) / 3.6) ** 2)) * (0.55 + 0.6 * noise3(x * 0.16, 4, z * 0.16)) - 2.3 * smoothstep(13, 3, d); } // the impact
+  if (z > -34) { const d = Math.hypot(x, z + 1); h += 1.5 * Math.exp(-(((d - 14.5) / 3.6) ** 2)) * (0.55 + 0.6 * noise3(x * 0.16, 4, z * 0.16)) - 2.3 * smoothstep(13, 3, d); const w = z < -8 ? polyline(STREAM, x, z) : 9; if (w < 7) h -= 1.35 * Math.max(0, Math.exp(-(((d - 14.5) / 3.6) ** 2)) * (0.55 + 0.6 * noise3(x * 0.16, 4, z * 0.16))) * smoothstep(7, 2.5, w); } // the impact; the stream has cut through its rim
   if (z > -90 || (z < -250 && x < -60)) for (const p of POOLS) { const d = Math.hypot(x - p[0], z - p[1]) + 1.2 * noise3(x * 0.3, 2, z * 0.3); if (d < p[2] + 3) h -= 1.7 * smoothstep(p[2] + 2.5, p[2] - 2.6, d); }
   if (z < -150 && z > -286) {
     for (const c of CRATERS) { const dx = x - c[0], dz = z - c[1], q = dx * dx + dz * dz, R = c[2]; if (q > R * R * 3.2) continue; const d = Math.sqrt(q) / R; h += d < 1 ? -c[3] * (1 - d * d) : 0; h += c[3] * 0.32 * Math.exp(-(((d - 1.12) / 0.22) ** 2)); }
     let cut = 0, berm = 0; const T = TRENCH; for (const L of T.lines) { const d = polyline(L, x, z); if (d > 9) continue; const en = smoothstep(0, T.ramp, PL.s) * smoothstep(0, T.ramp, PL.len - PL.s); cut = Math.max(cut, en * smoothstep(T.half + T.wall, T.half, d)); berm = Math.max(berm, en * smoothstep(T.half + T.wall - 0.2, T.half + T.wall + 0.8, d) * smoothstep(T.half + T.wall + 4.4, T.half + T.wall + 1.2, d)); }
     h += berm * 0.75 * (1 - cut) * (0.7 + 0.5 * noise3(x * 0.2, 3, z * 0.2)); h -= cut * (T.depth + 0.0);
   }
+  if (z > -146) { const d = polyline(STREAM, x, z); if (d < 3.4) h -= 0.5 * smoothstep(3.2, 1.1, d + 0.4 * noise3(x * 0.5, 6, z * 0.5)); }
+  if (z < -282 && z > -295) h += (6.4 + 1.6 * noise3(x * 0.16, 11, 2) + 0.8 * noise3(x * 0.5, 12, z * 0.4)) * Math.exp(-(((z + 288.3) / 2.5) ** 4)) * smoothstep(7.2, 9.6, Math.abs(x)) * smoothstep(1.5, -1, e); // rock spine that carries the living gate
   if (z < -292) h = gorgeY(x, z, h);
   if (z < -284 && z > SEAM_Z - 1 && x < 0) { h = ramp(GORGE.down, x, z, h); h = ramp(GORGE.up, x, z, h); }
   // banks and hills outside the walkable area
   if (e > -1) { const d = e + 1, big = 6 + 5 * fbm3(x * 0.018, 6, z * 0.018, 3);
-    let H = z > -150 ? 7.5 : z > -286 ? 6.2 : 9; const open = smoothstep(34, 58, x) * smoothstep(-56, -70, z) * smoothstep(-130, -116, z); // the ridge falls away to the east
+    let H = z > -150 ? 7.5 : z > -286 ? 6.2 : 9; const open = ledge(x, z);
     if (z < -286) H = lerp(H, 13, smoothstep(-288, -296, z)); let up = H * (1 - Math.exp(-d / (z < -290 ? 3.2 : 3.4))) * (0.8 + 0.35 * noise3(x * 0.09, 8, z * 0.09)) + big * smoothstep(6, 46, d);
     if (z < -288) { const inner = x > 4 && z < GORGE.south + 2 && z > GORGE.north - 2; if (inner) up *= smoothstep(26, 60, x); up *= smoothstep(-352, -344, z) * 0.6 + 0.4; }
-    h += lerp(up, -13 * smoothstep(0.5, 11, d) + big * smoothstep(30, 90, d) * 0.6, open); }
+    h += lerp(up, -13 * smoothstep(0.5, 11, d) + big * smoothstep(30, 90, d) * 0.6 + 9.5 * smoothstep(24, 58, d), open); }
   if (fine) h += 0.05 * noise3(x * 0.9, 2, z * 0.9) + 0.03 * noise3(x * 2.1, 5, z * 2.1);
   const seam = smoothstep(-343, -349.5, z) * smoothstep(40, 30, Math.abs(x)); return lerp(h, 0, seam);
 }
 /** Terrain outline of the south: the mesh covers x -210..210, z -350..60. */
 export const SOUTH = { x0: -210, x1: 210, z0: SEAM_Z, z1: 60, paths: PATHS };
+
+const BIAS = [[60, 0], [-10, 0.01], [-44, 0.03], [-70, 0.1], [-150, 0.17], [-180, 0.3], [-230, 0.42], [-288, 0.5], [-305, 0.46], [-350, 0.46]];
+/** How far hell has eaten into a spot, 0 (lush) .. 1 (charred, flesh). Patchy, always high beside the cracks. */
+export function corrupt(x, z) {
+  let b = BIAS.at(-1)[1]; for (let i = 1; i < BIAS.length; i++) if (z >= BIAS[i][0]) { const p = BIAS[i - 1], q = BIAS[i]; b = lerp(p[1], q[1], clamp((p[0] - z) / (p[0] - q[0]))); break; }
+  const n = fbm3(x * 0.031 + 11.3, 21, z * 0.031 + 4.7, 3); let c = smoothstep(-0.12, 0.12, n - 0.34 * (1 - 2 * b)) * smoothstep(0.02, 0.1, b) * (1 - 0.85 * Math.exp(-(((z + 147) / 13) ** 2))); if (c > 0.98) return 1;
+  for (const k of CRACKS) { const p = k.pts[0]; if (Math.abs(p[1] - z) > 34 || Math.abs(p[0] - x) > 50) continue; const d = polyline(k.pts, x, z) + 1.4 * noise3(x * 0.4, 9, z * 0.4), s = smoothstep(4.2 + k.w * 2.2, 1.2, d); if (s > c) c = s; } return c;
+}

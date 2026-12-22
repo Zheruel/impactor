@@ -14,8 +14,9 @@ export async function createWorldView(args, E) {
   E.go = (pos, y = 0, pi = 0, mood) => { args.pos = pos; yaw = (y * Math.PI) / 180; pitch = (pi * Math.PI) / 180; if (pos.length === 3) p.set(...pos); else { const g = phys.ground(pos[0], pos[2] ?? 60, pos[1], 120); const f = phys.floor(pos[0], pos[1], 60, -20); p.set(pos[0], (f ?? g?.y ?? southY(pos[0], pos[1])) + EYE, pos[1]); } world.setMoodNow(mood || moodAt(p.z)); aim(); world.props?.update(p, true); world.ctx.props.update(p, true); for (let i = 0; i < 30; i++) world.update(0.05, (tm += 0.05), p); };
   /** Triangles and draw calls in 8 directions at a point. */
   E.stats = (pos, mood) => { const R = E.renderer, out = []; for (let i = 0; i < 8; i++) { E.go(pos, i * 45, -4, mood); E.render(0.016); out.push([Math.round(R.info.render.triangles / 1000), R.info.render.calls]); } return out; };
+  /** All gates open and totems broken, or back. */ E.open = (on = true) => { for (const k in world.gates) world.gates[k].set(on, true); for (const t of world.totems) on ? t.break() : t.restore(); };
   E.check = () => { const r = checkSouth(E); E.map = r.map; delete r.map; return r; };
   E.walk = (n) => walkSouth(E, n);
-  E.go(args.pos || [0, 5], args.yaw || 0, args.pitch || 0, args.mood); if (args.closed) for (const k in world.gates) world.gates[k].set(false, true); const root = new THREE.Group();
+  E.go(args.pos || [0, 5], args.yaw || 0, args.pitch || 0, args.mood); if (args.open) E.open(); if (args.closed) for (const k in world.gates) world.gates[k].set(false, true); const root = new THREE.Group();
   return { root, update(dt) { aim(); world.update(dt, (tm += dt), p); } };
 }
