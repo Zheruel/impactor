@@ -94,3 +94,14 @@ In `sfx-fight.m4a`, `sfx-beasts.m4a`, `sfx-war.m4a` and `ambience.m4a`, with a f
 ## Surface textures
 
 `public/tex/mat/` is baked from scans by [ambientCG](https://ambientcg.com) (CC0 1.0): Rock058, Rock060, Bark012, Metal064, Ground068, Ground110, Snow013, Lava005.
+
+## Fonts
+
+| File | Font | Licence |
+|---|---|---|
+| `public/fonts/text.woff2` | [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed), The Barlow Project Authors | SIL Open Font License 1.1 |
+| `public/fonts/head.woff2` | [Saira Extra Condensed](https://fonts.google.com/specimen/Saira+Extra+Condensed), The Saira Project Authors | SIL Open Font License 1.1 |
+
+## Scanned surfaces, props and sky
+
+`public/tex/pbr`, `public/scan`, `public/tex/sky`: [Poly Haven](https://polyhaven.com), CC0. `hide`, `skin`, `flesh`, `bone`, `iron` and `char` were generated for this game with an image model.

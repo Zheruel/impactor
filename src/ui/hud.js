@@ -62,7 +62,7 @@ export function createHud() {
   const shells = Array.from({ length: MAG }, () => h('shell')), right = h('right', h('mag', ...shells));
   // ---- combo, boss, banner, prompt, subtitles, pickups
   const bossName = h('bname'), boss = h('boss', bossName), bars = {};
-  for (const [id, art, w, H, W, L] of [['big', 'barBoss', 764, 116, 580, 15], ['giant', 'barGiant', 584, 116, 400, 12]]) { const g = gauge('foe', W, L), n = h('notches'), e = h('bbar ' + id, g.el, n, pic(art, w, H)); e.style.width = u(W); e.style.height = u(L); boss.append(e); bars[id] = { e, g, n, W }; }
+  for (const [id, art, w, H, W, L] of [['big', 'barBoss', 764, 116, 580, 15], ['giant', 'barGiant', 584, 116, 400, 12]]) { const g = gauge('foe', W, L), n = h('notches'), e = h('bbar ' + id, g.el, n); e.style.width = u(W); e.style.height = u(L); boss.append(e); bars[id] = { e, g, n, W }; }
   const banner = h('banner'), prompt = h('prompt'), subs = h('subs'), picks = h('picks');
   el.append(edge, dmgBox, cross, parry, left, right, boss, banner, prompt, subs, picks);
 
@@ -115,7 +115,7 @@ export function createHud() {
       bossBar.g.set(pct); if (phase !== bossPh) { if (bossPh && phase > bossPh) kick(boss, [{ filter: 'brightness(3.5)', transform: 'translateX(-50%) scale(1.05)' }, { filter: 'brightness(1)', transform: 'translateX(-50%) scale(1)' }], 520); bossPh = phase; for (let i = 0; i < bossBar.n.children.length; i++) bossBar.n.children[i].classList.toggle('past', phase > i + 1); }
     },
     banner(title, sub, sec = 3) {
-      clearTimeout(bannerT); const t = carved(title, { size: title.length > 16 ? 32 : 42, track: 10 }), rl = pic('rule', 420, 26.7, 'brule'), sb = sub ? h('bsub', text(sub, { size: 14, track: 18 })) : null; banner.replaceChildren(h('bshade'), t, rl, sb || ''); banner.classList.remove('off'); banner.classList.add('on');
+      clearTimeout(bannerT); const t = carved(title, { size: title.length > 16 ? 32 : 42, track: 10 }), rl = h('rl'), sb = sub ? h('bsub', text(sub, { size: 14, track: 18 })) : null; banner.replaceChildren(h('bshade'), t, rl, sb || ''); banner.classList.remove('off'); banner.classList.add('on');
       if (calm.matches) banner.animate([{ opacity: 0 }, { opacity: 1 }], 150); else { t.animate([{ opacity: 0, transform: 'scale(1.35)', filter: 'brightness(4)' }, { opacity: 1, transform: 'scale(1)', filter: 'brightness(2)', offset: 0.45 }, { opacity: 1, transform: 'scale(1)', filter: 'brightness(1)' }], { duration: 380, easing: 'cubic-bezier(.3,0,.2,1)' }); rl.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 420, delay: 130, fill: 'backwards', easing: 'cubic-bezier(.1,.8,.2,1)' }); sb?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 300, fill: 'backwards' }); }
       bannerT = setTimeout(() => { banner.classList.remove('on'); banner.classList.add('off'); }, sec * 1000);
     },

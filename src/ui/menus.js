@@ -41,9 +41,9 @@ export function createMenus(rootEl, hooks) {
   }
   const press = (b, go) => () => { snd('uiSelect'); if (!calm.matches) b.animate([{ filter: 'brightness(2.6)' }, { filter: 'brightness(1)' }], 240); go(); };
   /** Plain entry: a word that lights up between two closing blades. */
-  const button = (label, go, size = 21) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mi'; b.tabIndex = -1; b.append(pic('blade', 104, 29.3, 'bl'), text(label, { size, face: 'head', track: 12 }), pic('blade', 104, 29.3, 'bl r')); return { el: b, go: press(b, go) }; };
+  const button = (label, go, size = 21) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mi'; b.tabIndex = -1; b.append(text(label, { size, face: 'head', track: 12 })); return { el: b, go: press(b, go) }; };
   /** Forged plate for the one action that matters on a screen. */
-  const plate = (label, go) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate'; b.tabIndex = -1; b.append(pic('plate', 420, 70.4), pic('plateHot', 420, 70.4, 'ph'), carved(label, { size: 22.5, track: 13 })); return { el: b, go: press(b, go) }; };
+  const plate = (label, go) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'plate'; b.tabIndex = -1; b.append(text(label, { size: 24, face: 'head', track: 12 })); return { el: b, go: press(b, go) }; };
 
   // ---------- settings
   function settingsView(back) {
@@ -55,11 +55,11 @@ export function createMenus(rootEl, hooks) {
         draw = () => { const v = settings[r.k], k = clamp((v - r.min) / (r.max - r.min)); fill.style.transform = `scaleX(${k})`; knob.style.left = `${k * 100}%`; show(r.f(v)); el.setAttribute('aria-valuenow', v); }; el.setAttribute('role', 'slider'); el.setAttribute('aria-label', r.t.toLowerCase()); el.setAttribute('aria-valuemin', r.min); el.setAttribute('aria-valuemax', r.max); el.append(text(r.t, { size: 14 }), bar, val); it = { el, adjust: (d) => { if (put(+clamp(Math.round((settings[r.k] + d * r.step * (r.k === 'fov' ? 5 : 1)) / r.step) * r.step, r.min, r.max).toFixed(3))) snd('uiHover'); } }; }
       draw(); return it;
     });
-    const b = button('BACK', back, 18); return { el: h('view page sett', carved('SETTINGS', { size: 42, track: 10 }), pic('rule', 440, 28), h('rows', ...items.map((i) => i.el)), b.el), menu: menu([...items, b], { back: () => { snd('uiSelect'); back(); } }) };
+    const b = button('BACK', back, 18); return { el: h('view page sett', carved('SETTINGS', { size: 42, track: 10 }), h('rl'), h('rows', ...items.map((i) => i.el)), b.el), menu: menu([...items, b], { back: () => { snd('uiSelect'); back(); } }) };
   }
   function controlsView(back) {
     const rows = CONTROLS.map(([ks, t]) => h('crow', h('ckeys', ...ks.map((k) => (k === '+' || k === '/' ? text(k, { size: 12 }) : keycap(k, 15)))), text(t, { size: 14 }))), b = button('BACK', back, 18);
-    return { el: h('view page ctrl', carved('CONTROLS', { size: 42, track: 10 }), pic('rule', 440, 28), h('rows', ...rows), b.el), menu: menu([b], { back: () => { snd('uiSelect'); back(); } }) };
+    return { el: h('view page ctrl', carved('CONTROLS', { size: 42, track: 10 }), h('rl'), h('rows', ...rows), b.el), menu: menu([b], { back: () => { snd('uiSelect'); back(); } }) };
   }
   /** Shell with a main view and sub pages. The first entry can be a forged plate. */
   function shell(cls, main, items, { back, onSettings, lead } = {}) {
@@ -84,8 +84,8 @@ export function createMenus(rootEl, hooks) {
     loading(pct, label) {
       if (pct == null) { if (ld) drop(ld.el, 300); ld = null; return; }
       if (!ld) {
-        const lg = logo({ width: LOGO_W, sweep: true }), inner = pic('logoHot'), fill = h('lg-fill', inner), pf = h('lpf'), lab = h('llab'); lg.classList.add('cold'); lg.append(fill);
-        ld = { el: h('screen load', h('lglow'), embers(16), lg, h('lprog', pf), lab, h('ltip', text(TIPS[Math.random() * TIPS.length | 0], { size: 13 }))), lg, fill, inner, pf, lab, p: -1, t: null, at: 0, a: 0, b: 0, c: 0 }; rootEl.append(ld.el); const b = lg.firstChild; if (!b.complete) { lg.style.opacity = 0; b.decode?.().catch(() => {}).then(() => { lg.style.opacity = ''; if (!calm.matches) lg.animate([{ opacity: 0 }, { opacity: 1 }], 500); }); } preload();
+        const lg = logo({ width: LOGO_W, sweep: true }), inner = h('lg-in'), fill = h('lg-fill', inner), pf = h('lpf'), lab = h('llab'); lg.classList.add('cold'); lg.append(fill);
+        ld = { el: h('screen load', h('lglow'), embers(16), lg, h('lprog', pf), lab, h('ltip', text(TIPS[Math.random() * TIPS.length | 0], { size: 13 }))), lg, fill, inner, pf, lab, p: -1, t: null, at: 0, a: 0, b: 0, c: 0 }; rootEl.append(ld.el);  preload();
       }
       const p = clamp(pct), now = performance.now();
       if (p > ld.p) { const t = now - ld.at, k = ld.p < 0 ? 0 : t < RAMP_MS ? ld.a + (ld.b - ld.a) * (1 - (1 - t / RAMP_MS) ** 2) : ld.b + (ld.c - ld.b) * (1 - (1 - Math.min(1, t / CREEP_MS)) ** 2.2), from = clamp(Math.max(k, 0), 0, 1), done = p >= 1, next = STEPS.find((s) => s > p + 0.004) ?? 1; ld.a = from; ld.b = Math.max(from, p); ld.c = done ? 1 : Math.max(ld.b, next - 0.006); ld.at = now; ld.p = p; const { a, b, c } = ld; flow(ld.fill, (v) => `translateY(${heat(v)}%)`, a, b, c, done); flow(ld.inner, (v) => `translateY(${-heat(v)}%)`, a, b, c, done); flow(ld.pf, (v) => `scaleX(${v})`, a, b, c, done); }
@@ -112,7 +112,7 @@ export function createMenus(rootEl, hooks) {
     },
     // ---------- pause
     pause({ onResume, onRestart, onQuit, settings: s, onChange: cb } = {}) {
-      adopt(s, cb); pause?.remove(); pause = shell('paused', h('view main', carved('PAUSED', { size: 62, track: 10 }), pic('rule', 520, 33)), [['RESUME', () => onResume?.()], ['SETTINGS', 'settings'], ['CONTROLS', 'controls'], ['LAST CHECKPOINT', () => onRestart?.()], ['QUIT TO TITLE', () => onQuit?.()]], { back: () => { snd('uiSelect'); onResume?.(); } }); show(pause); pause._home();
+      adopt(s, cb); pause?.remove(); pause = shell('paused', h('view main', carved('PAUSED', { size: 62, track: 10 }), h('rl')), [['RESUME', () => onResume?.()], ['SETTINGS', 'settings'], ['CONTROLS', 'controls'], ['LAST CHECKPOINT', () => onRestart?.()], ['QUIT TO TITLE', () => onQuit?.()]], { back: () => { snd('uiSelect'); onResume?.(); } }); show(pause); pause._home();
     },
     hidePause() { pause = drop(pause, 120); },
     page(p) { (pause || title)?._page(p); },
@@ -127,8 +127,8 @@ export function createMenus(rootEl, hooks) {
     victory(v = {}, { onAgain } = {}) {
       end?.remove(); stopTally?.(); const mm = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), acc = (v.accuracy || 0) <= 1 ? (v.accuracy || 0) * 100 : v.accuracy;
       const T = [['TIME', v.time || 0, mm], ['KILLS', v.kills || 0], ['PARRIES', v.parries || 0], ['PERFECT PARRIES', v.perfect || 0], ['ACCURACY', acc, (x) => Math.round(x) + '%'], ['DAMAGE TAKEN', v.damageTaken || 0]].map(([t, n, f = (x) => String(Math.round(x))]) => { const val = h('tval'); return { n, f, val, el: h('trow', text(t, { size: 14 }), h('tline'), val), last: null }; });
-      const rank = String(v.rank ?? 'A').toUpperCase(), big = rank.length <= 2, medal = h('medal', pic('medal', 176, 176), h('mglyph', carved(rank, { size: big ? 64 : Math.min(28, 230 / rank.length) }))), rname = h('rname', big && RANKS[rank[0]] ? carved(RANKS[rank[0]], { size: 24, track: 10 }) : null), rbox = h('rank', medal, rname);
-      const b = plate('MAIN MENU', () => { api.hideEnd(); onAgain?.(); }), body = h('wview', h('wcol', h('whead', carved('MISSION COMPLETE', { size: 34, track: 8 }), pic('rule', 380, 24.2), h('tag', text('THE KING IS DEAD.', { size: 14 }))), h('trows', ...T.map((t) => t.el)), rbox), h('list lead', b.el)); end = h('screen won', h('shade'), body); show(end);
+      const rank = String(v.rank ?? 'A').toUpperCase(), big = rank.length <= 2, medal = h('medal', h('mglyph', carved(rank, { size: big ? 64 : Math.min(28, 230 / rank.length) }))), rname = h('rname', big && RANKS[rank[0]] ? carved(RANKS[rank[0]], { size: 24, track: 10 }) : null), rbox = h('rank', medal, rname);
+      const b = plate('MAIN MENU', () => { api.hideEnd(); onAgain?.(); }), body = h('wview', h('wcol', h('whead', carved('MISSION COMPLETE', { size: 34, track: 8 }), h('rl'), h('tag', text('THE KING IS DEAD.', { size: 14 }))), h('trows', ...T.map((t) => t.el)), rbox), h('list lead', b.el)); end = h('screen won', h('shade'), body); show(end);
       let raf = 0, t0 = performance.now(), done = false; const put = (t, k) => { const s = t.f(t.n * k); if (s !== t.last) { t.last = s; t.val.replaceChildren(text(s, { size: 20, face: 'head', align: 'flex-end' })); } }, finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); T.forEach((t) => { t.el.classList.add('on'); put(t, 1); }); rbox.classList.add('on'); snd('rank'); if (!calm.matches) { medal.animate([{ transform: 'scale(3.2) rotate(-14deg)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)' }], { duration: 430, easing: 'cubic-bezier(.6,0,.9,.5)' }); body.animate([{ transform: 'none' }, { transform: 'translate(-.5%,.8%)' }, { transform: 'translate(.4%,-.5%)' }, { transform: 'none' }], { duration: 240, delay: 300 }); } };
       const tick = (now) => { const t = (now - t0) / 1000 - 0.35; T.forEach((r, i) => { const k = clamp((t - i * 0.32) / 0.55); if (k > 0) { if (!r.el.classList.contains('on')) { r.el.classList.add('on'); snd('uiHover'); } put(r, 1 - (1 - k) ** 3); } }); if (t > T.length * 0.32 + 0.5) finish(); else raf = requestAnimationFrame(tick); };
       const again = b.go; b.go = () => { if (!done) finish(); else again(); }; stopTally = () => { done = true; cancelAnimationFrame(raf); }; if (calm.matches) finish(); else raf = requestAnimationFrame(tick); menu([b], { delay: 400 }).use();

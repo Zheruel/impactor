@@ -1,12 +1,4 @@
-// The IMPACTOR wordmark: baked steel and bone (see bake/), with a molten copy and a light that slides across the bevels.
-import { el, pic, u } from './art.js';
-
-export const LOGO_RATIO = 390 / 1680;
-/** logo({ width }) -> element. width in UI units, or null to fill the parent. sweep: slow moving light. hot: 0..1 starting heat. */
-export function logo({ width = null, cls = '', sweep = true, hot = 0 } = {}) {
-  const e = el('logo ' + cls, pic('logoBase', 0, 0, 'lg-base')); e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'IMPACTOR');
-  if (width) { e.style.width = u(width); e.style.height = u(width * LOGO_RATIO); }
-  // The band slides one way while the picture inside slides back, so the light moves and the letters do not. Runs entirely on the compositor.
-  if (sweep) e.append(el('lg-band', pic('logoLit')));
-  const h = pic('logoHot', 0, 0, 'lg-hot'); h.style.opacity = hot; e.append(h); e.hot = h; return e;
-}
+// The wordmark: heavy condensed steel, nothing else.
+import { el } from './art.js';
+/** logo({ width }) -> element. width in UI units. */
+export function logo({ width = 820, cls = '' } = {}) { const e = el('logo ' + cls), t = document.createElement('span'); t.textContent = 'IMPACTOR'; e.append(t); e.setAttribute('role', 'img'); e.setAttribute('aria-label', 'IMPACTOR'); e.style.setProperty('--w', width); e.hot = el('lg-hot'); e.append(e.hot); return e; }
