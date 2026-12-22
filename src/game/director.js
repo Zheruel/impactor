@@ -5,7 +5,7 @@ import { say } from './lines.js';
 import { ORDER, ZONES, PROMPT } from './encounters.js';
 const V = THREE.Vector3, _a = new V(), HEAVY = new Set(['anky', 'warhorn', 'behemoth', 'rex']), sum = (w) => Object.values(w || {}).reduce((a, b) => a + b, 0);
 export class Director {
-  constructor(g) { this.g = g; this.done = new Set(); this.zone = null; this.shown = new Set(); g.on('dazed', () => this.prompt('finish', 5)); g.on('parry', (p) => p.perfect && this.prompt('fury', 4)); g.on('bossPhase', (n) => { g.ui.banner(n === 2 ? 'THE COLLAR BREAKS' : 'HALF A KING', '', 2.4); g.audio.intensity(3); }); this.clearState(); }
+  constructor(g) { this.g = g; this.done = new Set(); this.zone = null; this.shown = new Set(); g.on('dazed', () => this.prompt('finish', 5)); g.on('parry', (p) => p.perfect && this.prompt('fury', 4)); g.on('bossPhase', (n) => { g.audio.intensity(3); }); this.clearState(); }
   clearState() { this.wave = -1; this.queue = []; this.qT = 0; this.active = false; this.promptT = 0; this.prompts = []; this.lull = 0; this.clearT = -1; this.packs = []; this.packAt = null; this.idleT = 0; this.broken = 0; this.addT = 5; }
   get cfg() { return ZONES[this.zone]; }
   prompt(k, sec = 6, force = false) { if (!PROMPT[k] || (this.shown.has(k) && !force)) return; this.shown.add(k); this.g.ui.prompt(PROMPT[k]); this.promptT = sec; }
@@ -27,12 +27,12 @@ export class Director {
   spawnOne(k) {
     const g = this.g, z = g.world.zones[this.zone], P = g.player; let pos; if (k === 'rex') { pos = z.center.clone(); pos.z -= z.radius * 0.45; } else { const s = this.spot(k); pos = s.clone(); if (!z.perches?.includes(s)) { const n = g.nav.near(s.x, s.z, 0, HEAVY.has(k) ? 2 : 4, HEAVY.has(k)); if (n) pos.set(n.x, n.y, n.z); } else pos.perch = true; }
     const gr = g.phys.ground(pos.x, pos.y + 3, pos.z, 14); if (gr) pos.y = gr.y; const e = g.spawnEnemy(k, pos, Math.atan2(P.pos.x - pos.x, P.pos.z - pos.z)); e.perch = !!pos.perch; g.fx.spawn(pos, { thrall: 0.6, anky: 1.8, warhorn: 1.6, behemoth: 4, rex: 4 }[k] || 1);
-    if (k === 'rex') { g.boss = e; P.shake(0.8); } if (k === 'behemoth') { g.giant = e; P.shake(0.8); g.slowmo(0.4, 0.9); g.ui.banner('SIEGE-BEARER', 'IT CARRIES THEIR WAR', 2.6); }
+    if (k === 'rex') { g.boss = e; P.shake(0.8); } if (k === 'behemoth') { g.giant = e; P.shake(0.8); g.slowmo(0.4, 0.9); g.ui.banner('SIEGE-BEARER', '', 2.6); }
   }
   /** Called by combat when a pact totem falls. */
-  totem(o) { const g = this.g; g.audio.sfx('totemBreak', { pos: o.pos }); g.player.shake(0.8); g.slowmo(0.35, 0.8); g.hitstop(0.1); if (this.cfg?.mode !== 'totems') return; const all = g.world.totems, left = all.filter((t) => !t.broken).length; g.ui.banner(left ? `${left} REMAIN${left === 1 ? 'S' : ''}` : 'THE PACT CRACKS', '', 2.2); this.push(this.cfg.broken[this.broken++], 1.6); if (!left) this.packs = null; }
+  totem(o) { const g = this.g; g.audio.sfx('totemBreak', { pos: o.pos }); g.player.shake(0.8); g.slowmo(0.35, 0.8); g.hitstop(0.1); if (this.cfg?.mode !== 'totems') return; const all = g.world.totems, left = all.filter((t) => !t.broken).length; g.ui.banner(left ? `${left} TOTEM${left === 1 ? '' : 'S'} LEFT` : 'TOTEMS DESTROYED', '', 2.2); this.push(this.cfg.broken[this.broken++], 1.6); if (!left) this.packs = null; if (left === 1) g.after(3, () => say(g.audio, 't16')); }
   finish() {
-    const g = this.g, c = this.cfg; this.active = false; this.done.add(this.zone); if (this.zone === 'throne') return; g.audio.intensity(0); if (c.gate) this.gate(c.gate, true); if (c.mode !== 'march') { g.audio.sfx('waveClear'); g.hitstop(0.05); g.slowmo(0.35, 0.8); g.ui.banner('ONWARD', '', 1.6); }
+    const g = this.g, c = this.cfg; this.active = false; this.done.add(this.zone); if (this.zone === 'throne') return; g.audio.intensity(0); if (c.gate) this.gate(c.gate, true); if (c.mode !== 'march') { g.audio.sfx('waveClear'); g.hitstop(0.05); g.slowmo(0.35, 0.8); g.ui.banner('AREA CLEAR', '', 1.6); }
   }
   /** Stragglers must never hide or hold up a fight. */
   _rescue(dt, alive) { const g = this.g, c = this.cfg, march = c.mode === 'march'; for (const e of [...g.enemies.list]) { if (e.dead || e.boss || e.perch || !e.active || e.state === 'held') continue; if (march && e.dist > 85) { e.remove(); continue; } if (alive > 3 || this.queue.length || march) continue; e.lost = e.los ? 0 : (e.lost || 0) + dt; if (e.lost > 9) { e.lost = 0; const s = this.spot(e.type); e.pos.copy(s); e.vel.set(0, 0, 0); g.fx.spawn(s, 1); } } }

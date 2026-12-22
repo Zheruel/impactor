@@ -1,25 +1,41 @@
-# Story and voice script
+# Story and script
 
-**Planet Kharn.** A living Jurassic megafauna world. When the first asteroid fell, the old kings prayed and Hell answered: their bloodline would never go extinct, and Hell would own the land. Half the planet is still green, with clean, peaceful herds. The other half is burning hellscape around the old crater, and it spreads. Beasts who took the pact are corrupted: fire behind the eyes, iron and bone grown through the hide.
-**The Impactor** came down with the first asteroid and lay fossilising for 66 million years. He never speaks.
-**TETHYS**, the ship's mind, is named after a dead ocean. Ancient, patient, dry humour, quietly fond of him. Presence: a slow ripple of light in a pool of dark water set in fossil stone. Original character: do not model the voice, name or look on any existing game AI.
-**The ship, OSSUARY.** Hollowed out of a meteor. Fossil ribs as bulkheads, forge light, chains, trophies.
+**Kharn.** When the asteroid came, the kings of Kharn sold their world to Hell to survive it. Now their armies serve it. One king is left, in one keep.
+**The Impactor.** A man who fell with that asteroid and did not die. He never speaks.
+**TETHYS.** The mind of his ship. An old war machine. It reports, it warns, it gives the target. Calm, deep, exact, no feelings on display.
+**OSSUARY.** The ship. A gun with a hull around it: the keel is a kilometre of barrel.
 
+## Writing rules
+- Say what is happening or what to do. Then stop. One sentence if possible, never more than two.
+- No jokes, no winking, no poetry, no speeches, no riddles, no nicknames. If a line sounds clever, cut it.
+- Plain hard words: gate, wall, gun, kill, target. The threat comes from how calm it is.
+- Everything is our own. No lines, terms or phrasing from other games or films.
+
+## Voice
+Low, level male voice, about 50 to 60, close and dry, with a faint machine layer: tight doubling, slight metallic resonance, no wobble, no robot effect, no announcer drama. Even pace, short pauses, no rising ends. Original character: do not imitate a real person or an existing game AI.
+
+## Intro (about 50 s)
 | id | when | line |
 |---|---|---|
-| t01 | ship, dark | Impactor. Sixty-six million years is long enough. Wake up. |
-| t02 | armour locks on | Vitals steady. Armour fused to bone. I would call that a perfect fit. |
-| t03 | viewport opens | That is Kharn. It should have died when the first asteroid fell. |
-| t04 | orbit, hell side | The old kings prayed while the sky burned. Hell answered. |
-| t05 | orbit, green side | Half the world is still green. The herds there are clean. Leave them be. |
-| t06 | orbit, hell side | The rest took the pact. Anything with fire behind its eyes is yours to end. |
-| t07 | target marked | One beast holds the bargain together. Kharnotyrant, the last king. Break him, and it breaks. |
-| t08 | walking to the hatch | I would offer you a landing craft, but you have never used one. |
-| t09 | hatch opens | Doors open. Go and be the second asteroid. |
-| t10 | after landing | Impact confirmed. They heard that on the far side of the world. |
-| t11 | causeway | Cyan fire is unstable. Meet it with the shield, and send it home. |
-| t12 | courtyard | This court was built by worshippers. Disappoint them. |
-| t13 | pit | They fed the green herds to this place. Close it. |
-| t14 | summit | The king is awake. Make him kneel. |
-| t16 | court falls to Hell (mid-fight) | The jungle is dying around you. Hell is calling in the debt. |
-| t15 | boss dead | The pact is broken. Listen. The green half is singing. |
+| t01 | darkness, he wakes | Impactor. You are needed. |
+| t02 | armour locks | Armour sealed. Weapon loaded. |
+| t03 | the planet | Kharn. Its kings sold it to Hell. |
+| t04 | the front seen from orbit | Four armies hold the surface. One keep commands them. |
+| t05 | the target | The last king is inside. Kill him, and the pact ends. |
+| t06 | flak bursts, a wreck drifts past | No ship can land. |
+| t07 | breech closes behind him | Main gun is charged. You are the round. |
+| t08 | sight picture on the keep | Target locked. |
+
+## Level
+| id | when | line |
+|---|---|---|
+| t10 | landfall | Impact confirmed. Hostiles are converging on your position. |
+| t11 | deadwood | Cyan attacks are unstable. Your shield can turn them back. |
+| t12 | trenches | Three totems hold the gate shut. Destroy them. |
+| t16 | second totem falls | Large hostile approaching. |
+| t17 | ward | Their armour is iron. Break it off. |
+| t13 | halls | You are inside the keep. Resistance is heavy. |
+| t18 | cistern | Warning. The walls below are alive. |
+| t19 | rampart | The throne is ahead. They will not let you reach it. |
+| t14 | throne | That is the king. Kill him. |
+| t15 | boss dead | Target destroyed. The pact is broken. |

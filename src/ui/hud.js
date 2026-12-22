@@ -29,7 +29,7 @@ export function gauge(cls, w, ht) {
 
 const CROSS = { gravemaker: { base: 11, k: 26, arms: [0, 90, 180, 270].map((a) => [a, [[0, -1.1], [9, -1.1], [9, 1.1], [0, 1.1]]]), dot: [[[-1.2, 0], [0, -1.2], [1.2, 0], [0, 1.2]]] } };
 const MAG = 6;
-const MULTI = [[2, 'DOUBLE'], [3, 'TRIPLE'], [4, 'HERD BREAKER'], [6, 'DIE-OFF'], [9, 'WIPED OUT'], [14, 'MASS GRAVE']], MULTI_MS = 1300;
+const MULTI = [[2, 'DOUBLE KILL'], [3, 'TRIPLE KILL'], [4, 'MULTI KILL']], MULTI_MS = 1300;
 const LOW = 0.3;
 
 export function createHud() {

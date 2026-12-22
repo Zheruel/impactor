@@ -1,6 +1,6 @@
 // TETHYS, the ship's mind: mission lines with subtitles. Script lives in docs/STORY.md.
 import { text } from '../ui/font.js';
-export const LINES = { t10: 'Impact confirmed. They heard that on the far side of the world.', t11: 'Cyan fire is unstable. Meet it with the shield, and send it home.', t12: 'This court was built by worshippers. Disappoint them.', t13: 'They fed the green herds to this place. Close it.', t14: 'The king is awake. Make him kneel.', t16: 'The jungle is dying around you. Hell is calling in the debt.', t15: 'The pact is broken. Listen. The green half is singing.' };
+export const LINES = { t10: 'Impact confirmed. Hostiles are converging on your position.', t11: 'Cyan attacks are unstable. Your shield can turn them back.', t12: 'Three totems hold the gate shut. Destroy them.', t16: 'Large hostile approaching.', t17: 'Their armour is iron. Break it off.', t13: 'You are inside the keep. Resistance is heavy.', t18: 'Warning. The walls below are alive.', t19: 'The throne is ahead. They will not let you reach it.', t14: 'That is the king. Kill him.', t15: 'Target destroyed. The pact is broken.' };
 let el = null, timer = 0;
 const wrap = (s, n = 58) => s.split(' ').reduce((a, w) => { const l = a[a.length - 1]; if (l && l.length + w.length < n) a[a.length - 1] = `${l} ${w}`; else a.push(w); return a; }, []); // fits between the HUD corners
 export function say(audio, id) {

@@ -7,18 +7,18 @@ import { el as h, pic, carved, u, preload } from './art.js';
 import { keycap, calm } from './hud.js';
 import { clamp } from '../core/util.js';
 
-export const DEFAULTS = { sensitivity: 1, fov: 95, master: 0.8, music: 0.7, sfx: 0.9, difficulty: 'hunter', painterly: 0.7, shake: 1, invertY: false };
+export const DEFAULTS = { sensitivity: 1, fov: 95, master: 0.8, music: 0.7, sfx: 0.9, difficulty: 'hunter', shake: 1, invertY: false };
 const pc = (v) => Math.round(v * 100) + '%';
 const ROWS = [
   { k: 'sensitivity', t: 'MOUSE SENSITIVITY', min: 0.1, max: 3, step: 0.05, f: (v) => v.toFixed(2) }, { k: 'invertY', t: 'INVERT Y', opts: [[false, 'OFF'], [true, 'ON']] }, { k: 'fov', t: 'FIELD OF VIEW', min: 70, max: 120, step: 1, f: (v) => String(Math.round(v)) },
-  { k: 'difficulty', t: 'DIFFICULTY', opts: [['hatchling', 'HATCHLING'], ['hunter', 'HUNTER'], ['apex', 'APEX']] },
+  { k: 'difficulty', t: 'DIFFICULTY', opts: [['hatchling', 'EASY'], ['hunter', 'NORMAL'], ['apex', 'HARD']] },
   { k: 'master', t: 'MASTER VOLUME', min: 0, max: 1, step: 0.05, f: pc }, { k: 'music', t: 'MUSIC', min: 0, max: 1, step: 0.05, f: pc }, { k: 'sfx', t: 'EFFECTS', min: 0, max: 1, step: 0.05, f: pc },
-  { k: 'painterly', t: 'PAINT STRENGTH', min: 0, max: 1, step: 0.05, f: pc }, { k: 'shake', t: 'SCREEN SHAKE', min: 0, max: 1, step: 0.05, f: pc },
+  { k: 'shake', t: 'SCREEN SHAKE', min: 0, max: 1, step: 0.05, f: pc },
 ];
-export const CONTROLS = [[['W', 'A', 'S', 'D'], 'MOVE'], [['SHIFT'], 'SPRINT'], [['SPACE'], 'JUMP'], [['LMB'], 'FIRE'], [['RMB'], 'BLOCK / PARRY'], [['RMB', '+', 'LMB'], 'SHIELD CHARGE'], [['Q'], 'THROW SHIELD'], [['E'], 'MELEE'], [['1', '2', '3', '/', 'WHEEL'], 'WEAPONS'], [['ESC'], 'PAUSE']];
-const DEATH = ['THE EARTH KEEPS WHAT IT BURIES.', 'SIXTY SIX MILLION YEARS. FOR THAT?', 'THEY WILL PICK YOU CLEAN.', 'EVEN MOUNTAINS FALL. GET UP.'];
-const TIPS = ['WHAT GLOWS CYAN CAN BE PARRIED.', 'PARRIES FEED THE METEOR.', 'A THROWN SHIELD STICKS IN BIG PREY.', 'BLOCK AND FIRE TOGETHER TO CHARGE.', 'STAND STILL AND YOU ARE A FOSSIL.'];
-const RANKS = { S: 'WORLD ENDER', A: 'APEX', B: 'PREDATOR', C: 'SCAVENGER', D: 'FOSSIL' };
+export const CONTROLS = [[['W', 'A', 'S', 'D'], 'MOVE'], [['SHIFT'], 'SPRINT'], [['SPACE'], 'JUMP'], [['LMB'], 'FIRE'], [['RMB'], 'BLOCK / PARRY'], [['RMB', '+', 'LMB'], 'SHIELD CHARGE'], [['Q'], 'THROW SHIELD'], [['E'], 'MELEE / FINISH'], [['R'], 'RELOAD'], [['ESC'], 'PAUSE']];
+const DEATH = ['PARRY CYAN ATTACKS TO STAGGER THE ATTACKER.', 'FINISH STAGGERED ENEMIES TO RESTORE HEALTH.', 'SHOOT THE LEGS TO SLOW A TARGET.', 'KEEP MOVING.'];
+const TIPS = ['PARRY CYAN ATTACKS WITH THE SHIELD.', 'FINISH STAGGERED ENEMIES TO RESTORE HEALTH AND AMMO.', 'SHOOT THE LEGS TO SLOW A TARGET.', 'SHOOT IRON ARMOUR TO BREAK IT OFF.', 'HOLD BLOCK AND PRESS FIRE TO CHARGE.'];
+const RANKS = {};
 
 export function createMenus(rootEl, hooks) {
   let act = null, opened = 0, settings = { ...DEFAULTS }, onChange = null; const snd = (n) => hooks.sound(n);
@@ -95,7 +95,7 @@ export function createMenus(rootEl, hooks) {
     // ---------- title: an album cover. Logo above, hero and eclipse in the middle (3D), one forged button below.
     title({ onStart, onSettings, settings: s, onChange: cb } = {}) {
       const from = ld; adopt(s, cb); if (end) api.hideEnd(); drop(pause); pause = null; title?.remove();
-      const lg = logo({ width: LOGO_W }), view = h('view main', lg, h('gap')); title = shell('title', view, [['MAKE IMPACT', () => onStart?.()], ['SETTINGS', 'settings'], ['CONTROLS', 'controls']], { onSettings, lead: true }); title._logo = lg; const list = view.lastChild;
+      const lg = logo({ width: LOGO_W }), view = h('view main', lg, h('gap')); title = shell('title', view, [['START', () => onStart?.()], ['SETTINGS', 'settings'], ['CONTROLS', 'controls']], { onSettings, lead: true }); title._logo = lg; const list = view.lastChild;
       if (from) { // the molten logo rises off the loading screen and cools into steel
         ld = null; const y0 = from.lg.getBoundingClientRect().top; rootEl.append(title); title._home(); from.el.remove(); const y1 = lg.getBoundingClientRect().top; if (calm.matches) return; const veil = h('veil'), flash = h('strike'); title.prepend(veil); title.append(flash);
         veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1500, delay: 160, fill: 'both', easing: 'cubic-bezier(.3,0,.4,1)' }).onfinish = () => veil.remove(); flash.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.2)' }, { opacity: 1, transform: 'translate(-50%,-50%) scale(.8)', offset: 0.18 }, { opacity: 0, transform: 'translate(-50%,-50%) scale(1.5)' }], { duration: 900, fill: 'both', easing: 'ease-out' }).onfinish = () => flash.remove();
@@ -112,13 +112,13 @@ export function createMenus(rootEl, hooks) {
     },
     // ---------- pause
     pause({ onResume, onRestart, onQuit, settings: s, onChange: cb } = {}) {
-      adopt(s, cb); pause?.remove(); pause = shell('paused', h('view main', carved('DORMANT', { size: 62, track: 10 }), pic('rule', 520, 33), h('tag', text('THE DEAD CAN WAIT. THEY ARE GOOD AT IT.', { size: 13 }))), [['RESUME', () => onResume?.()], ['SETTINGS', 'settings'], ['CONTROLS', 'controls'], ['LAST CHECKPOINT', () => onRestart?.()], ['QUIT TO TITLE', () => onQuit?.()]], { back: () => { snd('uiSelect'); onResume?.(); } }); show(pause); pause._home();
+      adopt(s, cb); pause?.remove(); pause = shell('paused', h('view main', carved('PAUSED', { size: 62, track: 10 }), pic('rule', 520, 33)), [['RESUME', () => onResume?.()], ['SETTINGS', 'settings'], ['CONTROLS', 'controls'], ['LAST CHECKPOINT', () => onRestart?.()], ['QUIT TO TITLE', () => onQuit?.()]], { back: () => { snd('uiSelect'); onResume?.(); } }); show(pause); pause._home();
     },
     hidePause() { pause = drop(pause, 120); },
     page(p) { (pause || title)?._page(p); },
     // ---------- death
     death({ onRetry } = {}) {
-      end?.remove(); const word = h('dword', pic('extinct', 780, 260)), line = h('tag', text(DEATH[Math.random() * DEATH.length | 0], { size: 15 })), b = plate('RISE AGAIN', () => { api.hideEnd(); onRetry?.(); });
+      end?.remove(); const word = h('dword', carved('KILLED', { size: 96, track: 14 })), line = h('tag', text(DEATH[Math.random() * DEATH.length | 0], { size: 15 })), b = plate('RETRY', () => { api.hideEnd(); onRetry?.(); });
       end = h('screen dead', h('shade'), h('dglow'), h('view', word, line, h('list lead', b.el))); rootEl.append(end); menu([b], { delay: 650 }).use(); if (calm.matches) return;
       end.animate([{ opacity: 0 }, { opacity: 1 }], 240); word.animate([{ transform: 'scale(2.4)', opacity: 0 }, { transform: 'scale(.985)', opacity: 1, offset: 0.62 }, { transform: 'scale(1.012)', offset: 0.8 }, { transform: 'scale(1)' }], { duration: 480, delay: 120, fill: 'backwards', easing: 'cubic-bezier(.7,0,.9,.6)' }); word.firstChild.animate([{ filter: 'brightness(5)' }, { filter: 'brightness(1)' }], { duration: 700, delay: 420, fill: 'backwards', easing: 'ease-out' }); for (const [e, d] of [[line, 620], [end.lastChild.lastChild, 780]]) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: d, fill: 'backwards' });
     },
@@ -128,7 +128,7 @@ export function createMenus(rootEl, hooks) {
       end?.remove(); stopTally?.(); const mm = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0'), acc = (v.accuracy || 0) <= 1 ? (v.accuracy || 0) * 100 : v.accuracy;
       const T = [['TIME', v.time || 0, mm], ['KILLS', v.kills || 0], ['PARRIES', v.parries || 0], ['PERFECT PARRIES', v.perfect || 0], ['ACCURACY', acc, (x) => Math.round(x) + '%'], ['DAMAGE TAKEN', v.damageTaken || 0]].map(([t, n, f = (x) => String(Math.round(x))]) => { const val = h('tval'); return { n, f, val, el: h('trow', text(t, { size: 14 }), h('tline'), val), last: null }; });
       const rank = String(v.rank ?? 'A').toUpperCase(), big = rank.length <= 2, medal = h('medal', pic('medal', 176, 176), h('mglyph', carved(rank, { size: big ? 64 : Math.min(28, 230 / rank.length) }))), rname = h('rname', big && RANKS[rank[0]] ? carved(RANKS[rank[0]], { size: 24, track: 10 }) : null), rbox = h('rank', medal, rname);
-      const b = plate('FALL AGAIN', () => { api.hideEnd(); onAgain?.(); }), body = h('wview', h('wcol', h('whead', carved('EXTINCTION', { size: 47, track: 8 }), pic('rule', 380, 24.2), h('tag', text('THE PACT IS ASH. SO ARE THEY.', { size: 14 }))), h('trows', ...T.map((t) => t.el)), rbox), h('list lead', b.el)); end = h('screen won', h('shade'), body); show(end);
+      const b = plate('MAIN MENU', () => { api.hideEnd(); onAgain?.(); }), body = h('wview', h('wcol', h('whead', carved('MISSION COMPLETE', { size: 34, track: 8 }), pic('rule', 380, 24.2), h('tag', text('THE KING IS DEAD.', { size: 14 }))), h('trows', ...T.map((t) => t.el)), rbox), h('list lead', b.el)); end = h('screen won', h('shade'), body); show(end);
       let raf = 0, t0 = performance.now(), done = false; const put = (t, k) => { const s = t.f(t.n * k); if (s !== t.last) { t.last = s; t.val.replaceChildren(text(s, { size: 20, face: 'head', align: 'flex-end' })); } }, finish = () => { if (done) return; done = true; cancelAnimationFrame(raf); T.forEach((t) => { t.el.classList.add('on'); put(t, 1); }); rbox.classList.add('on'); snd('rank'); if (!calm.matches) { medal.animate([{ transform: 'scale(3.2) rotate(-14deg)', opacity: 0 }, { transform: 'scale(.94)', opacity: 1, offset: 0.7 }, { transform: 'scale(1)' }], { duration: 430, easing: 'cubic-bezier(.6,0,.9,.5)' }); body.animate([{ transform: 'none' }, { transform: 'translate(-.5%,.8%)' }, { transform: 'translate(.4%,-.5%)' }, { transform: 'none' }], { duration: 240, delay: 300 }); } };
       const tick = (now) => { const t = (now - t0) / 1000 - 0.35; T.forEach((r, i) => { const k = clamp((t - i * 0.32) / 0.55); if (k > 0) { if (!r.el.classList.contains('on')) { r.el.classList.add('on'); snd('uiHover'); } put(r, 1 - (1 - k) ** 3); } }); if (t > T.length * 0.32 + 0.5) finish(); else raf = requestAnimationFrame(tick); };
       const again = b.go; b.go = () => { if (!done) finish(); else again(); }; stopTally = () => { done = true; cancelAnimationFrame(raf); }; if (calm.matches) finish(); else raf = requestAnimationFrame(tick); menu([b], { delay: 400 }).use();
